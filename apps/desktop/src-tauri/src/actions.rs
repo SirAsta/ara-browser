@@ -565,7 +565,7 @@ pub fn housekeeping<R: Runtime>(app: &AppHandle<R>, tick: u64) {
     for t in watch {
         poll(app, t);
     }
-    if tick % 15 == 0 {
+    if tick.is_multiple_of(15) {
         with(app, |s| {
             s.ws.archive_sweep();
             for t in s.ws.sleep_candidates() {

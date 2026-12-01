@@ -9,6 +9,7 @@ mod little;
 mod menu;
 mod page;
 mod platform;
+mod selftest;
 mod state;
 
 use std::sync::Mutex;
@@ -23,11 +24,10 @@ use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use crate::state::App;
 
 fn load_state(app: &tauri::AppHandle) -> App {
-    let store = app
-        .path()
-        .app_data_dir()
-        .ok()
-        .and_then(|dir| Store::open(&dir.join("ara.db")).ok());
+    let dir = std::env::var_os("ARA_DATA_DIR")
+        .map(std::path::PathBuf::from)
+        .or_else(|| app.path().app_data_dir().ok());
+    let store = dir.and_then(|dir| Store::open(&dir.join("ara.db")).ok());
     let mut ws = store
         .as_ref()
         .and_then(|s| s.load_workspace())
@@ -63,7 +63,7 @@ fn load_state(app: &tauri::AppHandle) -> App {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
-        .menu(|app| menu::build(app))
+        .menu(menu::build)
         .on_menu_event(|app, event| menu::run_action(app, event.id().as_ref()))
         .setup(|app| {
             let handle = app.handle().clone();
@@ -94,6 +94,9 @@ pub fn run() {
             }
             b.build()?;
             platform::update_content_rules(&handle);
+            if std::env::var_os("ARA_SELFTEST").is_some() {
+                selftest::spawn(handle.clone());
+            }
 
             std::thread::spawn(move || {
                 let mut tick: u64 = 0;
