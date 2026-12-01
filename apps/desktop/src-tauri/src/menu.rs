@@ -292,6 +292,13 @@ pub fn run_action<R: Runtime>(app: &AppHandle<R>, id: &str) {
             let _ = app.emit("ara-new-space", ());
         }
         "relax" => actions::toggle_relax(app),
+        "import-dia" | "import-chrome" | "import-arc" | "import-brave" => {
+            let _ = app.emit(
+                "ara-toast",
+                "Importing… macOS may ask to allow Keychain access",
+            );
+            crate::import::start(app, id.trim_start_matches("import-"));
+        }
         "zap" => actions::start_zap(app),
         _ => {}
     }

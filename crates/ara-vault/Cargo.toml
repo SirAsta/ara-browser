@@ -1,0 +1,20 @@
+[package]
+name = "ara-vault"
+description = "Ara's password store: AES-256-GCM encrypted, key kept in the macOS Keychain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde.workspace = true
+thiserror.workspace = true
+aes-gcm = "0.10"
+getrandom = "0.3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+
+[dev-dependencies]
+tempfile = "3"

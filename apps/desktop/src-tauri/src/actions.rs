@@ -796,6 +796,14 @@ pub fn page_finished<R: Runtime>(app: &AppHandle<R>, label: &str, url: &str) {
         }
         poll(app, t);
         schedule_thumbnail(app, t, url.to_string());
+        if url.starts_with("http") {
+            let st = shared(app);
+            let s = st.lock().unwrap();
+            let title = s.ws.tab(t).map(|x| x.title.clone()).unwrap_or_default();
+            if let Some(store) = &s.store {
+                let _ = store.record_visit(url, &title);
+            }
+        }
     } else if label.starts_with("little-") {
         let _ = app.emit(
             "ara-little",
@@ -827,6 +835,13 @@ pub fn poll<R: Runtime>(app: &AppHandle<R>, tab: TabId) {
         let Some(f) = page::parse_facts(&raw) else {
             return;
         };
+        if f.pw || f.l.is_some() {
+            let app_pw = app2.clone();
+            let facts = f.clone();
+            let _ = app2.run_on_main_thread(move || {
+                crate::passwords::on_page(&app_pw, tab, &facts.u, &facts)
+            });
+        }
         let changed = {
             let st = shared(&app2);
             let mut s = st.lock().unwrap();

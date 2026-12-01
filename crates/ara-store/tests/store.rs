@@ -79,3 +79,33 @@ fn unparseable_workspace_is_kept_aside_not_lost() {
     assert_eq!(kept.len(), 1);
     assert_eq!(s.get_raw(&kept[0]).as_deref(), Some("{not json"));
 }
+
+#[test]
+fn history_records_merges_and_ranks() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = Store::open(&dir.path().join("x.db")).unwrap();
+    s.record_visit("https://a.com/", "A").unwrap();
+    s.record_visit("https://a.com/", "A page").unwrap();
+    s.add_visits(&[ara_store::HistoryRow {
+        url: "https://b.com/".into(),
+        title: "B".into(),
+        visits: 10,
+        last_ms: 5,
+    }])
+    .unwrap();
+    s.add_visits(&[ara_store::HistoryRow {
+        url: "https://a.com/".into(),
+        title: "".into(),
+        visits: 1,
+        last_ms: 1,
+    }])
+    .unwrap();
+    let top = s.top_history(10);
+    assert_eq!(top[0].url, "https://b.com/");
+    let a = top.iter().find(|h| h.url == "https://a.com/").unwrap();
+    assert_eq!(a.visits, 3);
+    assert_eq!(
+        a.title, "A page",
+        "an empty imported title doesn't erase a real one"
+    );
+}

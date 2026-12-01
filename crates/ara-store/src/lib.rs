@@ -20,6 +20,15 @@ pub enum StoreError {
     Json(#[from] serde_json::Error),
 }
 
+/// One visited page.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HistoryRow {
+    pub url: String,
+    pub title: String,
+    pub visits: u32,
+    pub last_ms: u64,
+}
+
 pub struct Store {
     conn: Connection,
     path: PathBuf,
@@ -29,7 +38,9 @@ fn init(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode=WAL;
          PRAGMA synchronous=NORMAL;
-         CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT NOT NULL);",
+         CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS history (url TEXT PRIMARY KEY, title TEXT NOT NULL, visits INTEGER NOT NULL, last_ms INTEGER NOT NULL);
+         CREATE INDEX IF NOT EXISTS history_rank ON history (visits DESC, last_ms DESC);",
     )?;
     let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if v < SCHEMA_VERSION {
@@ -108,6 +119,56 @@ impl Store {
     /// Reads a value; missing or unparseable values read as `None`.
     pub fn get<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
         serde_json::from_str(&self.get_raw(key)?).ok()
+    }
+
+    /// Counts a visit to `url` now.
+    pub fn record_visit(&self, url: &str, title: &str) -> Result<(), StoreError> {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        self.conn.execute(
+            "INSERT INTO history (url, title, visits, last_ms) VALUES (?1, ?2, 1, ?3)
+             ON CONFLICT(url) DO UPDATE SET visits = visits + 1, last_ms = excluded.last_ms,
+               title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END",
+            params![url, title, now],
+        )?;
+        Ok(())
+    }
+
+    /// Merges visits imported from another browser.
+    pub fn add_visits(&self, rows: &[HistoryRow]) -> Result<(), StoreError> {
+        let tx = self.conn.unchecked_transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO history (url, title, visits, last_ms) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(url) DO UPDATE SET visits = visits + excluded.visits, last_ms = MAX(last_ms, excluded.last_ms),
+                   title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END",
+            )?;
+            for r in rows {
+                stmt.execute(params![r.url, r.title, r.visits, r.last_ms as i64])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The most visited pages, most visited first.
+    pub fn top_history(&self, limit: usize) -> Vec<HistoryRow> {
+        let Ok(mut stmt) = self.conn.prepare("SELECT url, title, visits, last_ms FROM history ORDER BY visits DESC, last_ms DESC LIMIT ?1")
+        else {
+            return vec![];
+        };
+        stmt.query_map(params![limit as i64], |r| {
+            Ok(HistoryRow {
+                url: r.get(0)?,
+                title: r.get(1)?,
+                visits: r.get::<_, i64>(2)? as u32,
+                last_ms: r.get::<_, i64>(3)? as u64,
+            })
+        })
+        .map(|rows| rows.flatten().collect())
+        .unwrap_or_default()
     }
 
     pub fn save_workspace(&self, w: &Workspace) -> Result<(), StoreError> {

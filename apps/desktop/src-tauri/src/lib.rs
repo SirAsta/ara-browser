@@ -4,10 +4,12 @@
 mod actions;
 mod commands;
 mod engine;
+mod import;
 mod layout;
 mod little;
 mod menu;
 mod page;
+mod passwords;
 mod platform;
 mod selftest;
 mod state;
@@ -189,6 +191,9 @@ pub fn run() {
             commands::prerender,
             commands::cancel_prerender,
             commands::warm,
+            commands::import_browser,
+            commands::save_login,
+            commands::passwords,
             commands::open_command_bar,
             commands::activate,
             commands::close_tab,

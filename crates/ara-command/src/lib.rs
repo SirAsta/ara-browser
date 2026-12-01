@@ -23,6 +23,12 @@ pub struct ArchiveEntry {
 }
 
 #[derive(Debug, Clone)]
+pub struct HistoryEntry {
+    pub url: String,
+    pub title: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct CommandEntry {
     pub id: String,
     pub title: String,
@@ -34,6 +40,8 @@ pub struct CommandEntry {
 pub struct Context {
     pub tabs: Vec<TabEntry>,
     pub archive: Vec<ArchiveEntry>,
+    /// Most visited pages, most visited first.
+    pub history: Vec<HistoryEntry>,
     pub site_searches: Vec<SiteSearch>,
     pub search_template: String,
     pub commands: Vec<CommandEntry>,
@@ -63,6 +71,10 @@ pub enum Item {
     },
     OpenArchived {
         index: usize,
+        title: String,
+        url: String,
+    },
+    History {
         title: String,
         url: String,
     },
@@ -197,6 +209,24 @@ pub fn rank(query: &str, ctx: &Context) -> Vec<Item> {
         index: a.index,
         title: a.title.clone(),
         url: a.url.clone(),
+    }));
+
+    let open: std::collections::HashSet<&str> = ctx.tabs.iter().map(|t| t.url.as_str()).collect();
+    let mut hist: Vec<(u32, usize, &HistoryEntry)> = ctx
+        .history
+        .iter()
+        .enumerate()
+        .filter(|(_, h)| !open.contains(h.url.as_str()))
+        .filter_map(|(i, h)| {
+            fz.score(&format!("{} {}", h.title, h.url))
+                .map(|s| (s, i, h))
+        })
+        .collect();
+    // Better match first; among equals, the more visited (earlier) one.
+    hist.sort_by_key(|(s, i, _)| (std::cmp::Reverse(*s), *i));
+    out.extend(hist.into_iter().take(4).map(|(_, _, h)| Item::History {
+        title: h.title.clone(),
+        url: h.url.clone(),
     }));
 
     out.truncate(MAX_ITEMS);

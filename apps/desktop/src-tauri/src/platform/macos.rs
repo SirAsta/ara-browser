@@ -469,3 +469,68 @@ pub fn set_traffic_lights_visible<R: Runtime>(window: &tauri::Window<R>, visible
         }
     });
 }
+
+/// Adds cookies to a Profile's website data store, so imported sign-ins work.
+pub fn import_cookies<R: Runtime>(
+    app: &AppHandle<R>,
+    profile_key: &str,
+    cookies: Vec<ara_import::chromium::Cookie>,
+) {
+    let id = crate::engine::store_id(profile_key);
+    let _ = app.run_on_main_thread(move || unsafe {
+        let (Some(uuid_cls), Some(store_cls), Some(cookie_cls), Some(dict_cls), Some(date_cls)) = (
+            AnyClass::get(c"NSUUID"),
+            AnyClass::get(c"WKWebsiteDataStore"),
+            AnyClass::get(c"NSHTTPCookie"),
+            AnyClass::get(c"NSMutableDictionary"),
+            AnyClass::get(c"NSDate"),
+        ) else {
+            return;
+        };
+        let uuid: *mut AnyObject = msg_send![uuid_cls, alloc];
+        let uuid: *mut AnyObject = msg_send![uuid, initWithUUIDBytes: id.as_ptr()];
+        let Some(uuid) = Retained::from_raw(uuid) else {
+            return;
+        };
+        let store: *mut AnyObject = msg_send![store_cls, dataStoreForIdentifier: &*uuid];
+        if store.is_null() {
+            return;
+        }
+        let jar: *mut AnyObject = msg_send![store, httpCookieStore];
+        for c in cookies {
+            let props: *mut AnyObject = msg_send![dict_cls, dictionary];
+            let put = |k: &str, v: &str| {
+                let k = NSString::from_str(k);
+                let v = NSString::from_str(v);
+                let _: () = msg_send![props, setObject: &*v, forKey: &*k];
+            };
+            put("Domain", &c.domain);
+            put("Path", if c.path.is_empty() { "/" } else { &c.path });
+            put("Name", &c.name);
+            put("Value", &c.value);
+            if c.secure {
+                put("Secure", "TRUE");
+            }
+            if c.http_only {
+                put("HttpOnly", "TRUE");
+            }
+            match c.same_site {
+                ara_import::chromium::SameSite::Lax => put("SameSite", "lax"),
+                ara_import::chromium::SameSite::Strict => put("SameSite", "strict"),
+                _ => {}
+            }
+            if let Some(ms) = c.expires_unix_ms {
+                let date: *mut AnyObject =
+                    msg_send![date_cls, dateWithTimeIntervalSince1970: ms as f64 / 1000.0];
+                let k = NSString::from_str("Expires");
+                let _: () = msg_send![props, setObject: date, forKey: &*k];
+            }
+            let cookie: *mut AnyObject = msg_send![cookie_cls, cookieWithProperties: props];
+            if cookie.is_null() {
+                continue;
+            }
+            let done = RcBlock::new(|| {});
+            let _: () = msg_send![jar, setCookie: cookie, completionHandler: &*done];
+        }
+    });
+}

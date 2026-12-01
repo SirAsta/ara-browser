@@ -56,6 +56,25 @@ pub const INIT_SCRIPT: &str = r#"
     send('open', { u: href, bg: '1' });
   }, true);
   if (top) {
+    // Remember a submitted login for Ara's "Save password?" prompt. It goes
+    // to this site's own sessionStorage so it survives the post-login page
+    // load; Ara reads and clears it on its next check.
+    const captureLogin = (scope) => {
+      const pw = (scope || document).querySelector('input[type=password]');
+      if (!pw || !pw.value) return;
+      const root = pw.form || document;
+      const user = root.querySelector('input[autocomplete=username], input[type=email], input[name*=user i], input[name*=login i], input[name*=email i], input[type=text]');
+      try { sessionStorage.setItem('__ara_login', JSON.stringify({ o: location.origin, u: user ? user.value : '', p: pw.value })); } catch (_) {}
+    };
+    document.addEventListener('submit', (e) => { if (e.isTrusted) captureLogin(e.target); }, true);
+    document.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      const b = e.target && e.target.closest ? e.target.closest('button, input[type=submit]') : null;
+      if (b && (b.type === 'submit' || b.form)) captureLogin(b.form || document);
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.isTrusted && e.key === 'Enter' && e.target && e.target.type === 'password') captureLogin(e.target.form || document);
+    }, true);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && window.__araPeek) { send('close-peek', {}); }
     }, true);
@@ -79,7 +98,9 @@ pub const POLL_SCRIPT: &str = r#"(() => {
     t: document.title,
     f: icon ? icon.href : (location.protocol.startsWith('http') ? location.origin + '/favicon.ico' : ''),
     a: media.some(m => !m.paused && !m.muted && m.volume > 0 && m.readyState > 2),
-    n: nav && nav.loadEventEnd > 0 ? [nav.responseStart, nav.domContentLoadedEventEnd, nav.loadEventEnd].map(Math.round) : null
+    n: nav && nav.loadEventEnd > 0 ? [nav.responseStart, nav.domContentLoadedEventEnd, nav.loadEventEnd].map(Math.round) : null,
+    pw: !!document.querySelector('input[type=password]'),
+    l: (() => { try { const v = sessionStorage.getItem('__ara_login'); if (v) sessionStorage.removeItem('__ara_login'); return v; } catch (_) { return null; } })()
   });
 })()"#;
 
@@ -92,6 +113,52 @@ pub struct PageFacts {
     /// Navigation timing: [time to first byte, content ready, fully loaded], ms.
     #[serde(default)]
     pub n: Option<[f64; 3]>,
+    /// The page has a password field.
+    #[serde(default)]
+    pub pw: bool,
+    /// A login the user just submitted, as JSON {o, u, p}.
+    #[serde(default)]
+    pub l: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct SubmittedLogin {
+    pub o: String,
+    pub u: String,
+    pub p: String,
+}
+
+/// JS that arms autofill: the login is kept inside a closure and filled only
+/// when the user focuses a login field (a trusted event), like Safari.
+pub fn autofill_script(username: &str, password: &str) -> String {
+    let u = serde_json::Value::String(username.into());
+    let p = serde_json::Value::String(password.into());
+    format!(
+        r#"(() => {{
+  if (window.__araArmed) return; window.__araArmed = true;
+  const U = {u}, P = {p};
+  const set = (el, v) => {{
+    const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    d.set.call(el, v);
+    el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+    el.dispatchEvent(new Event('change', {{ bubbles: true }}));
+  }};
+  const fill = (e) => {{
+    if (!e.isTrusted) return;
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement)) return;
+    const pw = (t.form || document).querySelector('input[type=password]');
+    if (!pw) return;
+    const root = pw.form || document;
+    const user = root.querySelector('input[autocomplete=username], input[type=email], input[name*=user i], input[name*=login i], input[name*=email i], input[type=text]');
+    if (t !== pw && t !== user) return;
+    if (user && !user.value && U) set(user, U);
+    if (!pw.value) set(pw, P);
+    document.removeEventListener('focusin', fill, true);
+  }};
+  document.addEventListener('focusin', fill, true);
+}})();"#
+    )
 }
 
 /// Parses the result of [`POLL_SCRIPT`]. Engines return the value JSON-encoded,
@@ -259,6 +326,14 @@ pub fn installed_safari_version() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn autofill_script_escapes_values() {
+        let js = autofill_script("a\"b", "p'</script>\n");
+        assert!(js.contains(r#"const U = "a\"b""#));
+        assert!(js.contains(r#"P = "p'</script>\n""#));
+        assert!(js.contains("e.isTrusted"));
+    }
 
     #[test]
     fn user_agent_looks_like_safari() {

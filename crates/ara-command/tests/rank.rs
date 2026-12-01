@@ -17,6 +17,7 @@ fn ctx() -> Context {
             },
         ],
         archive: vec![],
+        history: vec![],
         site_searches: ara_url::default_site_searches(),
         search_template: "https://duckduckgo.com/?q={q}".into(),
         commands: vec![CommandEntry {
@@ -95,4 +96,17 @@ fn search_item_uses_template() {
             url: "https://duckduckgo.com/?q=hello+world".into()
         }
     );
+}
+
+#[test]
+fn history_is_suggested_after_tabs() {
+    let mut c = ctx();
+    c.history = vec![ara_command::HistoryEntry {
+        url: "https://www.rust-lang.org/learn".into(),
+        title: "Learn Rust".into(),
+    }];
+    let items = rank("learn rust", &c);
+    assert!(items.iter().any(
+        |i| matches!(i, Item::History { url, .. } if url == "https://www.rust-lang.org/learn")
+    ));
 }

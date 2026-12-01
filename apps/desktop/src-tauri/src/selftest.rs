@@ -27,6 +27,36 @@ const PROBE: &str = "window.__ad = 'pending'; window.__ok = 'pending';\
 fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js', { mode: 'no-cors' }).then(() => window.__ad = 'loaded', () => window.__ad = 'blocked');\
 fetch('https://example.com/?probe=1', { mode: 'no-cors' }).then(() => window.__ok = 'loaded', () => window.__ok = 'blocked');";
 
+/// Serves a minimal login page on a free local port; returns the port.
+fn serve_login_page() -> u16 {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut buf = [0u8; 2048];
+            let _ = stream.read(&mut buf);
+            let body = "<!doctype html><title>Sign in</title><form method=post action=/done><input name=username autocomplete=username><input type=password name=password><button type=submit>Sign in</button></form>";
+            let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
+        }
+    });
+    port
+}
+
+fn eval_active<R: Runtime>(app: &AppHandle<R>, js: &'static str) -> String {
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    on_main(app, move |a| {
+        if let Some(t) = shared(a).lock().unwrap().ws.active_tab() {
+            if let Some(wv) = a.get_webview(&engine::tab_label(t)) {
+                let _ = wv.eval_with_callback(js, move |r| {
+                    let _ = tx.send(r);
+                });
+            }
+        }
+    });
+    rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default()
+}
+
 fn active<R: Runtime>(a: &AppHandle<R>) -> ara_kernel::TabId {
     shared(a)
         .lock()
@@ -434,6 +464,57 @@ pub fn spawn<R: Runtime>(app: AppHandle<R>) {
             probe.replace('\\', "").contains(r#""blocked","loaded""#),
             &probe,
         );
+
+        // Passwords: a local login page, a saved login, autofill and save prompt.
+        let port = serve_login_page();
+        let origin = format!("http://127.0.0.1:{port}");
+        let saved = on_main(&app, {
+            let origin = origin.clone();
+            move |a| {
+                crate::passwords::vault(a)
+                    .map(|v| v.save(&origin, "sam", "pw1").is_ok())
+                    .unwrap_or(false)
+            }
+        });
+        ok &= check("password vault opens and saves", saved, saved);
+        let login_url = format!("{origin}/login");
+        on_main(&app, {
+            let u = login_url.clone();
+            move |a| actions::open_url(a, &u, false, false)
+        });
+        wait(3000);
+        let armed = eval_active(&app, "String(window.__araArmed)");
+        ok &= check(
+            "login form gets autofill armed",
+            armed.contains("true"),
+            &armed,
+        );
+        let _ = eval_active(&app, "sessionStorage.setItem('__ara_login', JSON.stringify({o: location.origin, u: 'new-user', p: 'pw2'})); 'ok'");
+        on_main(&app, |a| {
+            let tab = shared(a).lock().unwrap().ws.active_tab();
+            if let Some(t) = tab {
+                actions::poll(a, t);
+            }
+        });
+        wait(800);
+        let pending = crate::passwords::pending_username();
+        ok &= check(
+            "submitted login triggers save prompt",
+            pending.as_deref() == Some("new-user"),
+            format!("{pending:?}"),
+        );
+        let recorded = on_main(&app, {
+            let u = login_url.clone();
+            move |a| {
+                shared(a)
+                    .lock()
+                    .unwrap()
+                    .store
+                    .as_ref()
+                    .is_some_and(|s| s.top_history(50).iter().any(|h| h.url == u))
+            }
+        });
+        ok &= check("visits are recorded in history", recorded, recorded);
 
         on_main(&app, |a| {
             let st = shared(a);

@@ -1078,3 +1078,32 @@ button,
     transform: translate(-50%, 6px);
   }
 }
+
+/* ---------- Save password prompt --------------------------------------- */
+
+.save-prompt {
+  position: fixed;
+  top: calc(var(--inset) + var(--toolbar-h) + 8px);
+  right: 16px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: var(--r-lg);
+  corner-shape: superellipse(1.4);
+  background: var(--raised);
+  box-shadow: var(--float-shadow);
+  animation: pop var(--med) var(--spring);
+}
+.save-prompt .icon {
+  color: var(--icon);
+}
+.save-prompt .msg {
+  font-size: 13px;
+  max-width: 320px;
+}
+.save-prompt .btn {
+  height: 28px;
+  font-size: 13px;
+}

@@ -225,6 +225,7 @@ export default function App() {
   const collapsed = () => settings().autohide && !peekOpen();
   const [newSpace, setNewSpace] = createSignal(false);
   const [toast, setToast] = createSignal<string | null>(null);
+  const [savePrompt, setSavePrompt] = createSignal<{ origin: string; username: string; update: boolean } | null>(null);
   // Window buttons hide with the sidebar, like the rest of the chrome.
   const lightsVisible = () => !store.focus_mode && !collapsed();
   const needsTraffic = () => lightsVisible() && (placement() === "Right" || placement() === "Bottom");
@@ -258,6 +259,23 @@ export default function App() {
         setTimeout(() => setToast(null), 1600);
       }),
       listen("ara-new-space", () => setNewSpace(true)),
+      listen<{ origin: string; username: string; update: boolean }>("ara-save-login", (e) => setSavePrompt(e.payload)),
+      listen<{ browser: string; passwords: number; cookies: number; history: number; bookmarks: number; tabs: number; pinned: number; errors: string[] }>(
+        "ara-import-done",
+        (e) => {
+          const r = e.payload;
+          const parts = [
+            r.passwords && `${r.passwords} passwords`,
+            r.cookies && "your sign-ins",
+            r.tabs && `${r.tabs} tabs`,
+            r.pinned && `${r.pinned} pinned`,
+            r.bookmarks && `${r.bookmarks} bookmarks`,
+            r.history && `${r.history.toLocaleString()} history items`,
+          ].filter(Boolean);
+          setToast(parts.length ? `Imported ${parts.join(", ")} from ${r.browser}` : `Nothing imported from ${r.browser}: ${r.errors[0] ?? ""}`);
+          setTimeout(() => setToast(null), 6000);
+        },
+      ),
     ];
     onCleanup(() => {
       ro.disconnect();
@@ -330,6 +348,21 @@ export default function App() {
       </Show>
       <Show when={toast()}>
         <div class="toast">{toast()}</div>
+      </Show>
+      <Show when={savePrompt()}>
+        <div class="save-prompt">
+          <Icon name="key" />
+          <span class="msg">
+            {savePrompt()!.update ? "Update" : "Save"} password for <b>{savePrompt()!.username || "this login"}</b> on{" "}
+            {hostOf(savePrompt()!.origin)}?
+          </span>
+          <button class="btn" onClick={() => (api.saveLogin(false), setSavePrompt(null))}>
+            Not now
+          </button>
+          <button class="btn primary" onClick={() => (api.saveLogin(true), setSavePrompt(null))}>
+            {savePrompt()!.update ? "Update" : "Save"}
+          </button>
+        </div>
       </Show>
     </div>
   );

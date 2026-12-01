@@ -24,6 +24,8 @@ ara-command = { path = "../../../crates/ara-command" }
 ara-rules = { path = "../../../crates/ara-rules" }
 ara-shield = { path = "../../../crates/ara-shield" }
 ara-store = { path = "../../../crates/ara-store" }
+ara-import = { path = "../../../crates/ara-import" }
+ara-vault = { path = "../../../crates/ara-vault" }
 tauri = { version = "2.13", features = ["unstable", "macos-private-api"] }
 tauri-plugin-clipboard-manager = "2"
 serde.workspace = true

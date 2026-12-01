@@ -64,6 +64,8 @@ function meta(it: CmdItem): string {
       return "Switch to tab";
     case "openArchived":
       return "Recent";
+    case "history":
+      return hostOf(it.url);
     default:
       return it.shortcut ?? "";
   }
@@ -169,7 +171,7 @@ export function NewTab() {
                   >
                     <Icon
                       name={
-                        it.kind === "switchTab" ? "tabs" : it.kind === "navigate" ? "globe" : it.kind === "command" ? "command" : it.kind === "openArchived" ? "clock" : "search"
+                        it.kind === "switchTab" ? "tabs" : it.kind === "navigate" ? "globe" : it.kind === "command" ? "command" : it.kind === "openArchived" || it.kind === "history" ? "clock" : "search"
                       }
                     />
                     <span class="label">{label(it)}</span>

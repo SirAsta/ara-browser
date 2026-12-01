@@ -80,6 +80,14 @@ pub fn command_list() -> Vec<CommandEntry> {
         ("theme-dark", "Dark theme", None),
         ("theme-system", "System theme", None),
         ("reopen", "Reopen closed tab", Some("⇧⌘T")),
+        (
+            "import-dia",
+            "Import from Dia (passwords, sign-ins, tabs, history)",
+            None,
+        ),
+        ("import-chrome", "Import from Chrome", None),
+        ("import-arc", "Import from Arc", None),
+        ("import-brave", "Import from Brave", None),
     ]
     .into_iter()
     .map(|(id, title, sc)| CommandEntry {
@@ -109,6 +117,17 @@ pub fn cmd_query(app: AppHandle<R>, q: String) -> Vec<Item> {
                         .space(t.space)
                         .map(|sp| sp.name.clone())
                         .unwrap_or_default(),
+                })
+                .collect(),
+            history: s
+                .store
+                .as_ref()
+                .map(|st| st.top_history(3000))
+                .unwrap_or_default()
+                .into_iter()
+                .map(|h| ara_command::HistoryEntry {
+                    url: h.url,
+                    title: h.title,
                 })
                 .collect(),
             archive: s
@@ -141,7 +160,9 @@ pub fn cmd_run(app: AppHandle<R>, item: serde_json::Value, replace: bool) {
             .to_string()
     };
     match kind {
-        "navigate" | "search" | "siteSearch" => actions::open_url(&app, &s("url"), replace, false),
+        "navigate" | "search" | "siteSearch" | "history" => {
+            actions::open_url(&app, &s("url"), replace, false)
+        }
         "switchTab" => {
             if let Some(id) = item.get("id").and_then(|v| v.as_u64()) {
                 with(&app, |st| {
@@ -197,6 +218,21 @@ pub fn cancel_prerender(app: AppHandle<R>) {
 #[tauri::command]
 pub fn warm(app: AppHandle<R>, tab: u64) {
     actions::warm(&app, TabId(tab));
+}
+
+#[tauri::command]
+pub fn import_browser(app: AppHandle<R>, browser: String) {
+    crate::import::start(&app, &browser);
+}
+
+#[tauri::command]
+pub fn save_login(app: AppHandle<R>, save: bool) {
+    crate::passwords::answer(&app, save);
+}
+
+#[tauri::command]
+pub fn passwords(app: AppHandle<R>) -> Vec<ara_vault::Saved> {
+    crate::passwords::list(&app)
 }
 
 #[tauri::command]

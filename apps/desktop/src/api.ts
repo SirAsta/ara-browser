@@ -90,6 +90,7 @@ export type CmdItem =
   | { kind: "siteSearch"; keyword: string; name: string; q: string; url: string }
   | { kind: "switchTab"; id: number; title: string; url: string; space: string }
   | { kind: "openArchived"; index: number; title: string; url: string }
+  | { kind: "history"; title: string; url: string }
   | { kind: "command"; id: string; title: string; shortcut: string | null };
 
 export type Zone = { zone: "favorites" } | { zone: "pinned"; folder: number | null } | { zone: "today" };
@@ -186,6 +187,8 @@ export const api = {
   openInput: (text: string, replace: boolean) => invoke("open_input", { text, replace }),
   closeOverlay: () => invoke("close_overlay"),
   newTab: () => invoke("new_tab"),
+  importBrowser: (browser: string) => invoke("import_browser", { browser }),
+  saveLogin: (save: boolean) => invoke("save_login", { save }),
   prerender: (input: string) => invoke("prerender", { input }),
   cancelPrerender: () => invoke("cancel_prerender"),
   warm: (tab: number) => invoke("warm", { tab }),

@@ -20,6 +20,8 @@ function itemIcon(it: CmdItem) {
       return "layout";
     case "openArchived":
       return "archive";
+    case "history":
+      return "clock";
     default:
       return "command";
   }
@@ -67,6 +69,15 @@ function ItemBody(props: { it: CmdItem }) {
             <span class="label">{it().title}</span>
             <span class="sub">{hostOf(it().url)}</span>
             <span class="meta">Archived</span>
+          </>
+        )}
+      </Match>
+      <Match when={props.it.kind === "history" && (props.it as any)}>
+        {(it) => (
+          <>
+            <span class="label">{it().title || hostOf(it().url)}</span>
+            <span class="sub">{hostOf(it().url)}</span>
+            <span class="meta">History</span>
           </>
         )}
       </Match>
