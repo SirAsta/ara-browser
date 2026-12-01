@@ -1,5 +1,6 @@
 import { render } from "solid-js/web";
 import { connect } from "./api";
+import "@fontsource-variable/geist";
 import "./styles/tokens.css";
 import "./styles/app.css";
 

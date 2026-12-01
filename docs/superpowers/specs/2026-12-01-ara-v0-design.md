@@ -78,6 +78,8 @@ The user picks where tabs live: **Left** (default), **Right**, **Top**, or **Bot
 
 ## Visual direction (user request: Dia + Aside)
 
+> **Update (2026-12-01):** the user supplied an Aside reference design. The chrome moved to a neutral palette (#F5F5F5 backdrop, #090B0C text, #737373 muted), Geist, superellipse corners, inset Favorites tiles, muted inactive Today rows, and a new tab page with a floating search field and "Jump back in" cards. Aside's AI surfaces (Ask toggle, Chats, Agent tabs, model picker) were left out per the spec. The default search is Google.
+
 Reference shots are in `docs/design/reference/`.
 
 - **Window**: a tinted, translucent backdrop (vibrancy) fills the window. Page content sits on a raised, rounded card: about a 10px radius, a hairline border, a soft shadow, and an inset of about 6px from the window edges and the sidebar. The chrome is the backdrop, and the web page is the card.

@@ -65,7 +65,11 @@ export function demoPayload(): Payload {
       active_space: 2,
       active_tab: q.get("empty") ? null : active.id,
       visible: [active.id],
-      archive: [],
+      archive: [
+        { index: 0, title: "Designing a calmer browser", url: "https://www.figma.com/community", favicon: "https://www.figma.com/favicon.ico", archived_ms: Date.now() - 42 * 60000 },
+        { index: 1, title: "Tokio tutorial: Spawning", url: "https://tokio.rs/tokio/tutorial/spawning", favicon: "https://tokio.rs/favicon.ico", archived_ms: Date.now() - 3 * 3600000 },
+        { index: 2, title: "Golden Gate Park - Wikipedia", url: "https://en.wikipedia.org/wiki/Golden_Gate_Park", favicon: "https://en.wikipedia.org/favicon.ico", archived_ms: Date.now() - 26 * 3600000 },
+      ],
       settings: {
         placement: (q.get("placement") as any) ?? "Left",
         autohide: q.get("autohide") === "1",
@@ -73,7 +77,7 @@ export function demoPayload(): Payload {
         theme: (q.get("theme") as any) ?? "Light",
         archive_after_ms: 0,
         sleep_after_ms: 0,
-        search_template: "",
+        search_template: "https://www.google.com/search?q={q}",
         reduce_motion: false,
       },
     },

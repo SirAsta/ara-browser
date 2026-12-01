@@ -228,3 +228,27 @@ export function prettyUrl(url: string): string {
     return url;
   }
 }
+
+/** "Search Google or type a URL", named after the user's search engine. */
+export function searchPlaceholder() {
+  const t = store.state.settings.search_template;
+  const known: Record<string, string> = {
+    google: "Google",
+    duckduckgo: "DuckDuckGo",
+    bing: "Bing",
+    brave: "Brave",
+    kagi: "Kagi",
+    ecosia: "Ecosia",
+    perplexity: "Perplexity",
+  };
+  const host = (() => {
+    try {
+      return new URL(t.replace("{q}", "")).hostname;
+    } catch {
+      return "";
+    }
+  })();
+  const name = Object.entries(known).find(([k]) => host.includes(k))?.[1];
+  return name ? `Search ${name} or type a URL` : "Search or type a URL";
+}
+

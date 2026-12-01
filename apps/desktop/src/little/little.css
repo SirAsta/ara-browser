@@ -3,30 +3,33 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 0 8px 0 76px;
-  color: var(--toolbar-text);
-  background:
-    radial-gradient(120% 140% at 0% 0%, var(--wash), transparent 60%),
-    var(--backdrop);
+  padding: 0 6px 0 76px;
+  color: var(--icon);
+  background: var(--backdrop);
 }
 .little-field {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: 30px;
   margin: 0 6px;
   padding: 0 10px;
   border: 0;
   outline: 0;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
+  corner-shape: superellipse(1.4);
   background: var(--field);
-  font-size: 12.5px;
   color: var(--text);
+  font-size: 13px;
   -webkit-app-region: no-drag;
+}
+.little-field::placeholder {
+  color: var(--text-2);
 }
 .little .tool {
   -webkit-app-region: no-drag;
 }
 .little .promote span {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
+  color: var(--text);
 }

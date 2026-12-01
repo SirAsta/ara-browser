@@ -44,7 +44,7 @@ export function TabRow(props: {
 
   return (
     <div
-      class={`row ${active() ? "active" : ""} ${props.tab.sleeping ? "sleeping" : ""} ${spotFor(key())}`}
+      class={`row ${active() ? "active" : props.zone === "today" ? "muted" : ""} ${props.tab.sleeping ? "sleeping" : ""} ${spotFor(key())}`}
       draggable={!editing()}
       onDragStart={(e) => startDrag(e, { kind: "tab", id: props.tab.id })}
       onDragEnd={endDrag}
@@ -287,44 +287,46 @@ export function Sidebar(props: { onNewSpace: () => void }) {
       </div>
       <div class="side-scroll">
         <Favorites />
-        <Section label="Pinned" onDrop={() => dropInto({ zone: "pinned", folder: null }, 1e9)}>
-          <button class="mini" onClick={() => api.createFolder(null, "New Folder")}>
-            New folder
-          </button>
-        </Section>
-        <Show
-          when={(space()?.pinned.length ?? 0) > 0}
-          fallback={
-            <div
-              class="row new-tab"
-              style={{ color: "var(--text-3)" }}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                dropInto({ zone: "pinned", folder: null }, 0);
-              }}
-            >
-              <Icon name="pin" />
-              <span class="title">Drag tabs here to keep them</span>
-            </div>
-          }
-        >
-          <PinnedList nodes={space()!.pinned} parent={null} />
-        </Show>
-        <div class="divider" />
-        <div class="row new-tab" onClick={() => api.commandBar(false)}>
-          <Icon name="plus" />
-          <span class="title">New Tab</span>
-          <span class="kbd">⌘T</span>
-        </div>
-        <Section label="Today" onDrop={() => dropInto({ zone: "today" }, 0)}>
-          <Show when={(space()?.today.length ?? 0) > 0}>
-            <button class="mini" onClick={() => api.clearToday()}>
-              Clear
+        <div class="group">
+          <Section label="Pinned" onDrop={() => dropInto({ zone: "pinned", folder: null }, 1e9)}>
+            <button class="mini" onClick={() => api.createFolder(null, "New Folder")}>
+              New folder
             </button>
+          </Section>
+          <Show
+            when={(space()?.pinned.length ?? 0) > 0}
+            fallback={
+              <div
+                class="row muted"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  dropInto({ zone: "pinned", folder: null }, 0);
+                }}
+              >
+                <Icon name="pin" />
+                <span class="title">Drag tabs here to keep them</span>
+              </div>
+            }
+          >
+            <PinnedList nodes={space()!.pinned} parent={null} />
           </Show>
-        </Section>
-        <For each={space()?.today ?? []}>{(t, i) => <TabRow tab={t} zone="today" index={i()} />}</For>
+        </div>
+        <div class="group">
+          <Section label="Today" onDrop={() => dropInto({ zone: "today" }, 0)}>
+            <Show when={(space()?.today.length ?? 0) > 0}>
+              <button class="mini" onClick={() => api.clearToday()}>
+                Clear
+              </button>
+            </Show>
+          </Section>
+          <div class="row muted" onClick={() => api.commandBar(false)}>
+            <Icon name="plus" />
+            <span class="title">New Tab</span>
+            <span class="kbd">⌘T</span>
+          </div>
+          <For each={space()?.today ?? []}>{(t, i) => <TabRow tab={t} zone="today" index={i()} />}</For>
+        </div>
       </div>
       <SpaceSwitcher onNew={props.onNewSpace} />
     </aside>

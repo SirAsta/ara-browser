@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { native } from "../api";
 import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
-import { api, hostOf, prettyUrl, store, type CmdItem } from "../api";
+import { api, hostOf, prettyUrl, searchPlaceholder, store, type CmdItem } from "../api";
 import { Icon } from "../components/Icon";
 import { useTheme } from "../theme";
 import "./overlay.css";
@@ -182,7 +182,7 @@ function CommandBar() {
           ref={input}
           spellcheck={false}
           autocomplete="off"
-          placeholder={mode() ? `Search ${mode()!.name}` : replace() ? "Edit address or search" : "Search or type a URL"}
+          placeholder={mode() ? `Search ${mode()!.name}` : replace() ? "Edit address or search" : searchPlaceholder()}
           onInput={(e) => {
             setText(e.currentTarget.value);
             query();

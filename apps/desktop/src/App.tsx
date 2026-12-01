@@ -1,33 +1,67 @@
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { activeSpace, api, findTab, hostOf, native, store, type UiNode, type UiTab } from "./api";
+import { activeSpace, api, findTab, hostOf, native, searchPlaceholder, store, type UiNode, type UiTab } from "./api";
 import { endDrag, startDrag } from "./dnd";
 import { Favicon } from "./components/Favicon";
 import { Icon } from "./components/Icon";
 import { tabMenu } from "./components/menus";
 import { Favorites, Sidebar } from "./components/Sidebar";
 import { useTheme } from "./theme";
+import { Mark } from "./components/Mark";
 
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 5) return ["Good", "night"];
-  if (h < 12) return ["Good", "morning"];
-  if (h < 18) return ["Good", "afternoon"];
-  return ["Good", "evening"];
+function ago(ms: number) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.round(h / 24)}d ago`;
 }
 
-function Empty() {
-  const [a, b] = greeting();
+function NewTabPage() {
+  let input!: HTMLInputElement;
+  const recent = () => store.state.archive.slice(0, 6);
+  onMount(() => input?.focus());
   return (
-    <div class="empty">
-      <div class="mark">
-        {a} <em>{b}</em>.
+    <div class="ntp">
+      <div class="ntp-inner">
+        <Mark class="ntp-logo" />
+        <label class="ntp-search">
+          <Icon name="search" />
+          <input
+            ref={input}
+            spellcheck={false}
+            autocomplete="off"
+            placeholder={searchPlaceholder()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && e.currentTarget.value.trim()) {
+                api.openInput(e.currentTarget.value, false);
+                e.currentTarget.value = "";
+              }
+            }}
+          />
+          <span class="kbd">⌘T</span>
+        </label>
+        <Show when={recent().length}>
+          <section class="ntp-section">
+            <h3>Jump back in</h3>
+            <div class="ntp-cards">
+              <For each={recent()}>
+                {(a) => (
+                  <button class="ntp-card" onClick={() => api.restoreArchived(a.index)} title={a.url}>
+                    <span class="meta">
+                      <Favicon url={a.url} src={a.favicon} />
+                      {ago(a.archived_ms)}
+                    </span>
+                    <span class="title">{a.title}</span>
+                    <span class="host">{hostOf(a.url)}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </section>
+        </Show>
       </div>
-      <button class="hint" onClick={() => api.commandBar(false)}>
-        <Icon name="search" />
-        Search or type a URL
-        <span class="kbd">⌘T</span>
-      </button>
     </div>
   );
 }
@@ -61,11 +95,13 @@ function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
       <button class="tool" title="Forward (⌘])" onClick={() => api.nav("forward")}>
         <Icon name="forward" />
       </button>
-      <button class="tool" title="Reload (⌘R)" onClick={() => api.nav("reload")}>
+      <button class="tool small" title="Reload (⌘R)" onClick={() => api.nav("reload")}>
         <Icon name="reload" />
       </button>
       <button class="address" onClick={() => api.commandBar(!!tab())} title={url()}>
-        <Show when={tab()} fallback={<span>Search or type a URL</span>}>
+        <Icon name="search" />
+        <span class="bar" />
+        <Show when={tab()} fallback={<span class="placeholder">{searchPlaceholder()}</span>}>
           <span class="host">{parts().host}</span>
           <span class="path">{parts().path}</span>
         </Show>
@@ -340,7 +376,7 @@ export default function App() {
           <Toolbar needsTraffic={needsTraffic()} collapsed={settings().autohide} />
           <div class="viewport" ref={viewport}>
             <Show when={store.state.active_tab == null}>
-              <Empty />
+              <NewTabPage />
             </Show>
           </div>
         </div>

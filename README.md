@@ -7,7 +7,7 @@
 <p align="center"><b>A fast, calm, private browser.</b><br/>Arc's best ideas, none of the bloat, no forced AI, no forced account.</p>
 
 <p align="center">
-  <img src="docs/screenshots/empty-state.png" width="880" alt="Ara with the sidebar on the right and an empty Today" />
+  <img src="docs/screenshots/empty-state.png" width="880" alt="Ara's new tab page" />
 </p>
 
 Ara is a web browser written in Rust. The default is simple and beautiful, and the depth is there when you want it.
@@ -21,7 +21,7 @@ Ara is a web browser written in Rust. The default is simple and beautiful, and t
 | **Tabs where you want them** | Left, right, top, or bottom (`⌃⌘1`–`4`), switched live. The sidebar can also auto-hide (`⌘S`), and Focus Mode (`⇧⌘F`) shows only the page. |
 | **Favorites · Pinned · Today** | Favorites look like app icons. Pinned folders nest, can be renamed, and keep the pin when you close the tab. `−` resets a pinned tab to its home page. Today tabs auto-archive after 12 hours. |
 | **Spaces & Profiles** | Spaces all live in one window. Switch with a two-finger swipe, the Space dots, or `⌥⌘←/→`. A Space can share a profile with others or keep its own logins in a fully isolated WebKit data store. |
-| **Command Bar (`⌘T`)** | Opens URLs and searches, and jumps to any open tab across Spaces or to archived tabs. Type a keyword then `⇥` to search one site (`g`, `yt`, `gh`, `w`, `maps`…). It also runs commands. It is never a chatbot. |
+| **Command Bar (`⌘T`)** | Opens URLs and searches Google (or your engine), and jumps to any open tab across Spaces or to archived tabs. Type a keyword then `⇥` to search one site (`g`, `yt`, `gh`, `w`, `maps`…). It also runs commands. It is never a chatbot. |
 | **Peek** | Shift-click a link to preview it over the page. `Esc` closes it, and you can promote it to a tab or a Little Window. |
 | **Little Window (`⌥⌘N`)** | A small window for quick lookups. Links opened from other apps land here, and you can promote one to a tab later. |
 | **Split View** | Up to four panes (`⌃⇧=`). |
@@ -41,7 +41,7 @@ Ara is a web browser written in Rust. The default is simple and beautiful, and t
   </tr>
   <tr>
     <td><img src="docs/screenshots/dark-bottom.png" alt="Dark theme, tabs on the bottom" /></td>
-    <td><img src="docs/screenshots/right-sage.png" alt="Tabs on the right with a sage Space accent" /></td>
+    <td><img src="docs/screenshots/right-sage.png" alt="Dark theme, tabs on the right" /></td>
   </tr>
 </table>
 
@@ -98,4 +98,4 @@ The full product spec is in [`docs/SPEC.md`](docs/SPEC.md). In short:
 
 ## License
 
-Dual-licensed under MIT or Apache-2.0, at your option. The bundled filter lists are © their authors (EasyList, under GPLv3 or CC BY-SA 3.0). Instrument Serif is under the SIL Open Font License.
+Dual-licensed under MIT or Apache-2.0, at your option. The bundled filter lists are © their authors (EasyList, under GPLv3 or CC BY-SA 3.0). Geist is under the SIL Open Font License.
