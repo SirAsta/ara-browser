@@ -23,6 +23,10 @@ fn on_main<R: Runtime, T: Send + 'static>(
     rx.recv().expect("main thread result")
 }
 
+const PROBE: &str = "window.__ad = 'pending'; window.__ok = 'pending';\
+fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js', { mode: 'no-cors' }).then(() => window.__ad = 'loaded', () => window.__ad = 'blocked');\
+fetch('https://example.com/?probe=1', { mode: 'no-cors' }).then(() => window.__ok = 'loaded', () => window.__ok = 'blocked');";
+
 fn check(name: &str, ok: bool, detail: impl std::fmt::Display) -> bool {
     eprintln!(
         "SELFTEST {} {name}: {detail}",
@@ -64,6 +68,45 @@ pub fn spawn<R: Runtime>(app: AppHandle<R>) {
             "active tab owns a native webview",
             has_wv && live == 1,
             format!("live={live}"),
+        );
+
+        let mut waited = 0;
+        while !on_main(&app, |_| crate::platform::rules_ready()) && waited < 90_000 {
+            wait(500);
+            waited += 500;
+        }
+        ok &= check(
+            "Shield rules compiled",
+            on_main(&app, |_| crate::platform::rules_ready()),
+            format!("{waited}ms"),
+        );
+        on_main(&app, |a| {
+            if let Some(t) = shared(a).lock().unwrap().ws.active_tab() {
+                if let Some(wv) = a.get_webview(&engine::tab_label(t)) {
+                    let _ = wv.eval(PROBE);
+                }
+            }
+        });
+        wait(3000);
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        on_main(&app, move |a| {
+            if let Some(t) = shared(a).lock().unwrap().ws.active_tab() {
+                if let Some(wv) = a.get_webview(&engine::tab_label(t)) {
+                    let _ = wv.eval_with_callback(
+                        "JSON.stringify([window.__ad, window.__ok])",
+                        move |r| {
+                            let _ = tx.send(r);
+                        },
+                    );
+                }
+            }
+        });
+        let probe = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+        let clean = probe.replace('\\', "");
+        ok &= check(
+            "ad request blocked, normal request allowed",
+            clean.contains(r#""blocked","loaded""#),
+            &probe,
         );
 
         on_main(&app, |a| {

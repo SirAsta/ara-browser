@@ -120,3 +120,30 @@ fn bundled_lists_block_real_ad_and_tracker_hosts() {
     ));
     assert!(!s.should_block("https://news.com/app.js", "https://news.com/", "script"));
 }
+
+#[test]
+fn bundled_content_rules_fit_webkit_limit() {
+    let json = Shield::bundled().network_rules_json();
+    let rules: Vec<serde_json::Value> = serde_json::from_str(&json).unwrap();
+    eprintln!("content rules: {} ({} KB)", rules.len(), json.len() / 1024);
+    assert!(rules.len() > 1000);
+    assert!(
+        rules.len() < 150_000,
+        "WebKit rejects lists over 150k rules"
+    );
+}
+
+#[test]
+fn network_rules_drop_cosmetic_actions_and_keep_relax() {
+    let mut s = shield();
+    s.relax("site.com");
+    let rules: Vec<serde_json::Value> = serde_json::from_str(&s.network_rules_json()).unwrap();
+    assert!(rules
+        .iter()
+        .all(|r| r["action"]["type"] != "css-display-none"));
+    assert!(rules.iter().any(|r| r["action"]["type"] == "block"));
+    assert_eq!(
+        rules.last().unwrap()["action"]["type"],
+        "ignore-previous-rules"
+    );
+}

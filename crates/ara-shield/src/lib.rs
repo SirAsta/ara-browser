@@ -154,6 +154,43 @@ impl Shield {
     /// The lists compiled to Apple's WKContentRuleList JSON, with relaxed
     /// sites appended as `ignore-previous-rules`.
     pub fn content_rules_json(&self) -> String {
+        self.rules_json(true)
+    }
+
+    /// Like [`Shield::content_rules_json`] but without cosmetic rules, which
+    /// Ara injects itself. Much smaller and faster for WebKit to compile.
+    pub fn network_rules_json(&self) -> String {
+        self.rules_json(false)
+    }
+
+    /// A cheap snapshot of what the WebKit rules are built from, so callers
+    /// can compile them without holding a lock on the Shield.
+    pub fn rule_source(&self) -> RuleSource {
+        RuleSource {
+            sources: self.sources.clone(),
+            relaxed: self.relaxed.iter().cloned().collect(),
+        }
+    }
+
+    fn rules_json(&self, cosmetic: bool) -> String {
+        self.rule_source().rules_json(cosmetic)
+    }
+}
+
+/// Inputs for compiling WebKit content rules; see [`Shield::rule_source`].
+#[derive(Debug, Clone)]
+pub struct RuleSource {
+    sources: Vec<String>,
+    relaxed: Vec<String>,
+}
+
+impl RuleSource {
+    /// Network-only rules (see [`Shield::network_rules_json`]).
+    pub fn network_rules_json(&self) -> String {
+        self.rules_json(false)
+    }
+
+    fn rules_json(&self, cosmetic: bool) -> String {
         let mut set = FilterSet::new(true);
         for l in &self.sources {
             set.add_filter_list(l.to_string(), ParseOptions::default());
@@ -162,6 +199,7 @@ impl Shield {
             Ok((rules, _)) => rules
                 .into_iter()
                 .filter_map(|r| serde_json::to_value(r).ok())
+                .filter(|r| cosmetic || r["action"]["type"] != "css-display-none")
                 .collect(),
             Err(()) => vec![],
         };

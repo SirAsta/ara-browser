@@ -12,6 +12,9 @@ mod fallback {
     pub fn style_page<R: Runtime>(_wv: &Webview<R>) {}
     pub fn bring_to_front<R: Runtime>(_wv: &Webview<R>) {}
     pub fn update_content_rules<R: Runtime>(_app: &AppHandle<R>) {}
+    pub fn rules_ready() -> bool {
+        true
+    }
 }
 #[cfg(not(target_os = "macos"))]
 pub use fallback::*;
