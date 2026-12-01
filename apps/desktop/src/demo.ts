@@ -24,7 +24,9 @@ export function demoPayload(): Payload {
     tab("https://www.notion.so/", "Notion", { home_url: "https://www.notion.so/" }),
     tab("https://slack.com/", "Slack", { home_url: "https://slack.com/", sleeping: true }),
   ];
-  const active = tab("https://doc.rust-lang.org/book/", "The Rust Programming Language");
+  const active = q.get("page") === "settings"
+    ? tab("ara://settings", "Settings")
+    : tab("https://doc.rust-lang.org/book/", "The Rust Programming Language");
   const today = [
     active,
     tab("https://news.ycombinator.com/", "Hacker News"),
@@ -79,6 +81,9 @@ export function demoPayload(): Payload {
         sleep_after_ms: 0,
         search_template: "https://www.google.com/search?q={q}",
         reduce_motion: false,
+        preload: true,
+        ai_enabled: false,
+        ai_provider: "anthropic",
       },
     },
     overlay: q.get("overlay") === "command" ? { kind: "command", prefill: "", replace: false } : { kind: "none" },

@@ -11,8 +11,8 @@
   --text: #090b0c;
   --text-2: #737373;
   --text-3: #a1a1a1;
-  --icon: #737373;
-  --tool: rgba(9, 11, 12, 0.5);
+  --icon: #090b0c;
+  --tool: #090b0c;
   --hover: rgba(9, 11, 12, 0.05);
   --press: rgba(9, 11, 12, 0.08);
   --ring: rgba(10, 10, 10, 0.15);
@@ -62,8 +62,8 @@
   --text: #ededed;
   --text-2: #a1a1a1;
   --text-3: #6f6f6f;
-  --icon: #a1a1a1;
-  --tool: rgba(255, 255, 255, 0.55);
+  --icon: #ededed;
+  --tool: #ededed;
   --hover: rgba(255, 255, 255, 0.06);
   --press: rgba(255, 255, 255, 0.1);
   --ring: rgba(255, 255, 255, 0.1);

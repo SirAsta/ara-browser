@@ -67,16 +67,26 @@ pub struct Tab {
 
 /// The URL of Ara's built-in New Tab page. It is drawn by the chrome, not a webview.
 pub const NEW_TAB_URL: &str = "ara://newtab";
+/// Ara's Settings page, also drawn by the chrome.
+pub const SETTINGS_URL: &str = "ara://settings";
 
 impl Tab {
     pub fn is_new_tab(&self) -> bool {
         self.url == NEW_TAB_URL
     }
 
+    /// Pages Ara draws itself: no webview, never archived or slept.
+    pub fn is_internal(&self) -> bool {
+        self.url.starts_with("ara://")
+    }
+
     /// The user's rename if any, else the page title, else the URL.
     pub fn display_title(&self) -> &str {
         if self.is_new_tab() {
             return "New Tab";
+        }
+        if self.url == SETTINGS_URL {
+            return "Settings";
         }
         if let Some(t) = self.custom_title.as_deref().filter(|t| !t.is_empty()) {
             return t;
@@ -168,6 +178,11 @@ pub struct Settings {
     pub sleep_after_ms: u64,
     pub search_template: String,
     pub reduce_motion: bool,
+    /// Load the top Command Bar result while the user types.
+    pub preload: bool,
+    /// Master switch for every AI surface. Off until the user turns it on.
+    pub ai_enabled: bool,
+    pub ai_provider: String,
 }
 
 impl Default for Settings {
@@ -181,6 +196,9 @@ impl Default for Settings {
             sleep_after_ms: 10 * 60 * 1000,
             search_template: DEFAULT_SEARCH.into(),
             reduce_motion: false,
+            preload: true,
+            ai_enabled: false,
+            ai_provider: "anthropic".into(),
         }
     }
 }

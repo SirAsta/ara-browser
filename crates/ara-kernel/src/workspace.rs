@@ -307,6 +307,22 @@ impl Workspace {
         id
     }
 
+    /// Opens the Settings page, or focuses it if it's already open.
+    pub fn open_settings(&mut self) -> TabId {
+        let existing = self
+            .tabs
+            .values()
+            .find(|t| t.url == SETTINGS_URL)
+            .map(|t| t.id);
+        match existing {
+            Some(t) => {
+                self.activate(t);
+                t
+            }
+            None => self.open_tab_in(self.active_space, SETTINGS_URL, Zone::Today, true),
+        }
+    }
+
     /// Opens (or re-focuses an untouched) New Tab page in the active Space.
     pub fn open_new_tab(&mut self) -> TabId {
         let space = self.active_space;
@@ -524,9 +540,7 @@ impl Workspace {
             Some(Zone::Today) | None => {
                 self.detach_tab(id);
                 if let Some(t) = self.tabs.remove(&id) {
-                    if !t.is_new_tab() {
-                        self.push_archive(t);
-                    }
+                    self.push_archive(t);
                 }
             }
             Some(_) => {
@@ -549,7 +563,7 @@ impl Workspace {
     }
 
     fn push_archive(&mut self, mut tab: Tab) {
-        if tab.is_new_tab() {
+        if tab.is_internal() {
             return;
         }
         tab.state = TabState::Sleeping;
@@ -844,7 +858,7 @@ impl Workspace {
         for id in &stale {
             self.detach_tab(*id);
             if let Some(t) = self.tabs.remove(id) {
-                if !t.is_new_tab() {
+                if !t.is_internal() {
                     self.push_archive(t);
                 }
             }
@@ -861,7 +875,7 @@ impl Workspace {
             .filter(|t| {
                 t.state == TabState::Live
                     && !t.audible
-                    && !t.is_new_tab()
+                    && !t.is_internal()
                     && !visible.contains(&t.id)
             })
             .filter(|t| now.saturating_sub(t.last_active_ms) >= self.settings.sleep_after_ms)

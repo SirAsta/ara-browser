@@ -1,5 +1,5 @@
 {
-  "style": "round-outlined-radius-3-stroke-2",
+  "style": "round-outlined-radius-3-stroke-1.5",
   "icons": {
     "back": "IconChevronLeftMedium",
     "forward": "IconChevronRightMedium",
@@ -33,6 +33,12 @@
     "check": "IconCheckmark1Medium",
     "bolt": "IconLightning",
     "clock": "IconClock",
-    "sidebarHidden": "IconSidebarHiddenLeftWide"
+    "sidebarHidden": "IconSidebarHiddenLeftWide",
+    "settings": "IconSettingsGear1",
+    "sparkle": "IconSparkle",
+    "download": "IconArrowDownCircle",
+    "palette": "IconColorPalette",
+    "user": "IconUser",
+    "trash": "IconTrashCan"
   }
 }

@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { activeSpace, api, findTab, hostOf, native, NEW_TAB_URL, searchPlaceholder, store, type UiNode, type UiTab } from "./api";
+import { activeSpace, api, findTab, hostOf, native, NEW_TAB_URL, searchPlaceholder, SETTINGS_URL, store, type UiNode, type UiTab } from "./api";
 import { endDrag, startDrag } from "./dnd";
 import { Favicon } from "./components/Favicon";
 import { Icon } from "./components/Icon";
@@ -8,10 +8,11 @@ import { tabMenu } from "./components/menus";
 import { Favorites, Sidebar } from "./components/Sidebar";
 import { useTheme } from "./theme";
 import { NewTab } from "./components/NewTab";
+import { SettingsPage } from "./components/Settings";
 
 function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
   const tab = () => findTab(store.state.active_tab);
-  const isNtp = () => !tab() || tab()!.url === NEW_TAB_URL;
+  const isNtp = () => !tab() || tab()!.url.startsWith("ara://");
   const url = () => tab()?.url ?? "";
   const parts = createMemo(() => {
     try {
@@ -53,11 +54,18 @@ function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
       </button>
       <Show when={load()}>
         <span
-          class="load-time"
-          title={`Page loaded in ${load()!.total_ms} ms\nServer response ${load()!.ttfb_ms} ms · Content ready ${load()!.dcl_ms} ms · Fully loaded ${load()!.load_ms} ms`}
+          class={`load-time ${load()!.instant ? "instant" : ""}`}
+          title={
+            load()!.instant
+              ? "Pre-loaded while you typed — on screen the moment you pressed Enter"
+              : `On screen in ${load()!.paint_ms || load()!.total_ms} ms (first paint)\nServer response ${load()!.ttfb_ms} ms · Content ready ${load()!.dcl_ms} ms · Fully loaded ${load()!.load_ms} ms`
+          }
         >
           <Icon name="bolt" />
-          {load()!.total_ms < 1000 ? `${load()!.total_ms} ms` : `${(load()!.total_ms / 1000).toFixed(2)} s`}
+          {(() => {
+            const ms = load()!.paint_ms || load()!.total_ms;
+            return load()!.instant ? "Instant" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
+          })()}
         </span>
       </Show>
       <Show when={store.shield.host && !isNtp()}>
@@ -339,6 +347,9 @@ export default function App() {
           <div class="viewport" ref={viewport}>
             <Show when={showNtp()}>
               <NewTab />
+            </Show>
+            <Show when={findTab(store.state.active_tab)?.url === SETTINGS_URL}>
+              <SettingsPage />
             </Show>
           </div>
         </div>

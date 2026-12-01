@@ -221,6 +221,71 @@ pub fn warm(app: AppHandle<R>, tab: u64) {
 }
 
 #[tauri::command]
+pub fn prewarm(app: AppHandle<R>) {
+    actions::prewarm(&app);
+}
+
+#[tauri::command]
+pub fn open_settings(app: AppHandle<R>) {
+    with(&app, |s| {
+        s.overlay = Overlay::None;
+        s.ws.open_settings();
+    });
+}
+
+#[tauri::command]
+pub fn delete_password(app: AppHandle<R>, origin: String, username: String) {
+    if let Some(v) = crate::passwords::vault(&app) {
+        let _ = v.delete(&origin, &username);
+    }
+}
+
+#[tauri::command]
+pub fn relaxed_sites(app: AppHandle<R>) -> Vec<String> {
+    shared(&app)
+        .lock()
+        .unwrap()
+        .shield
+        .relaxed_hosts()
+        .cloned()
+        .collect()
+}
+
+#[tauri::command]
+pub fn unrelax_site(app: AppHandle<R>, host: String) {
+    with(&app, |s| s.shield.unrelax(&host));
+    crate::platform::update_content_rules(&app);
+}
+
+#[tauri::command]
+pub fn clear_history(app: AppHandle<R>) {
+    let st = shared(&app);
+    let s = st.lock().unwrap();
+    if let Some(store) = &s.store {
+        let _ = store.clear_history();
+    }
+}
+
+/// Stores an AI provider key in the password vault (Keychain-protected).
+#[tauri::command]
+pub fn set_ai_key(app: AppHandle<R>, provider: String, key: String) {
+    if let Some(v) = crate::passwords::vault(&app) {
+        let origin = format!("ara://ai/{provider}");
+        if key.trim().is_empty() {
+            let _ = v.delete(&origin, "api-key");
+        } else {
+            let _ = v.save(&origin, "api-key", key.trim());
+        }
+    }
+}
+
+#[tauri::command]
+pub fn has_ai_key(app: AppHandle<R>, provider: String) -> bool {
+    crate::passwords::vault(&app)
+        .is_some_and(|v| !v.find(&format!("ara://ai/{provider}")).is_empty())
+}
+
+#[tauri::command]
 pub fn import_browser(app: AppHandle<R>, browser: String) {
     crate::import::start(&app, &browser);
 }

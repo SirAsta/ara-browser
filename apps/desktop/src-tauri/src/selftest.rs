@@ -124,6 +124,42 @@ pub fn spawn_bench<R: Runtime>(app: AppHandle<R>) {
             t.elapsed().as_micros()
         });
 
+        // New Tab, type "hi" quickly, press Enter: how long until results appear.
+        let mut quick = vec![];
+        for q in ["hi", "weather", "rust"] {
+            on_main(&app, |a| actions::new_tab(a));
+            wait(800);
+            let mut typed = String::new();
+            for ch in q.chars() {
+                typed.push(ch);
+                let t = typed.clone();
+                on_main(&app, move |a| actions::prerender(a, &t));
+                wait(70);
+            }
+            let qq = q.to_string();
+            let tab = on_main(&app, move |a| {
+                actions::open_input(a, &qq, true);
+                shared(a).lock().unwrap().ws.active_tab()
+            });
+            let Some(tab) = tab else { continue };
+            let mut t = 0;
+            let paint = loop {
+                let l = on_main(&app, move |a| {
+                    shared(a).lock().unwrap().loads.get(&tab).copied()
+                });
+                if let Some(l) = l.filter(|l| l.paint_ms > 0) {
+                    break l.paint_ms;
+                }
+                if t > 15_000 {
+                    break 0;
+                }
+                wait(25);
+                t += 25;
+            };
+            quick.push((q.to_string(), paint));
+            wait(500);
+        }
+
         // Typed in the Command Bar, paused, pressed Enter: the page was pre-loaded.
         let mut instant = vec![];
         for url in [
@@ -219,6 +255,10 @@ pub fn spawn_bench<R: Runtime>(app: AppHandle<R>) {
             rows.len(),
             median(&mut totals)
         ));
+        out.push_str("\n### New Tab → type quickly → Enter (search results on screen)\n\n| Search | Enter → first paint |\n|---|---|\n");
+        for (q, ms) in &quick {
+            out.push_str(&format!("| \"{q}\" | {ms} ms |\n"));
+        }
         out.push_str("\n### Typed, then Enter (page pre-loaded while typing)\n\n| Page | Enter → on screen |\n|---|---|\n");
         for (u, us, ms) in &instant {
             let host = url::Url::parse(u)

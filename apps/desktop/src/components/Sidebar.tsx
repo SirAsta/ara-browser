@@ -69,7 +69,7 @@ export function TabRow(props: {
       }}
       title={props.tab.url}
     >
-      <Show when={props.tab.url !== NEW_TAB_URL} fallback={<Icon name="tabs" />}>
+      <Show when={!props.tab.url.startsWith("ara://")} fallback={<Icon name={props.tab.url === NEW_TAB_URL ? "tabs" : "settings"} />}>
         <Favicon url={props.tab.url} src={props.tab.favicon} />
       </Show>
       <span class="title">
@@ -230,6 +230,9 @@ export function SpaceSwitcher(props: { onNew: () => void }) {
   const [renaming, setRenaming] = createSignal<number | null>(null);
   return (
     <div class="side-foot">
+      <button class="tool" title="Settings" onClick={() => api.openSettings()}>
+        <Icon name="settings" />
+      </button>
       <div class="spaces">
         <For each={store.state.spaces}>
           {(sp) => (

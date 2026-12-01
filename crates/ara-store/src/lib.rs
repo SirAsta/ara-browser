@@ -153,6 +153,11 @@ impl Store {
         Ok(())
     }
 
+    pub fn clear_history(&self) -> Result<(), StoreError> {
+        self.conn.execute("DELETE FROM history", [])?;
+        Ok(())
+    }
+
     /// The most visited pages, most visited first.
     pub fn top_history(&self, limit: usize) -> Vec<HistoryRow> {
         let Ok(mut stmt) = self.conn.prepare("SELECT url, title, visits, last_ms FROM history ORDER BY visits DESC, last_ms DESC LIMIT ?1")

@@ -100,6 +100,7 @@ pub const POLL_SCRIPT: &str = r#"(() => {
     a: media.some(m => !m.paused && !m.muted && m.volume > 0 && m.readyState > 2),
     n: nav && nav.loadEventEnd > 0 ? [nav.responseStart, nav.domContentLoadedEventEnd, nav.loadEventEnd].map(Math.round) : null,
     pw: !!document.querySelector('input[type=password]'),
+    fp: (() => { const p = performance.getEntriesByName('first-contentful-paint')[0]; return p ? Math.round(p.startTime) : null; })(),
     l: (() => { try { const v = sessionStorage.getItem('__ara_login'); if (v) sessionStorage.removeItem('__ara_login'); return v; } catch (_) { return null; } })()
   });
 })()"#;
@@ -113,6 +114,9 @@ pub struct PageFacts {
     /// Navigation timing: [time to first byte, content ready, fully loaded], ms.
     #[serde(default)]
     pub n: Option<[f64; 3]>,
+    /// First contentful paint, ms after navigation start.
+    #[serde(default)]
+    pub fp: Option<f64>,
     /// The page has a password field.
     #[serde(default)]
     pub pw: bool,

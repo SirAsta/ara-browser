@@ -1107,3 +1107,213 @@ button,
   height: 28px;
   font-size: 13px;
 }
+
+.row.muted > .icon {
+  color: var(--text-2);
+}
+.row.muted:hover > .icon {
+  color: var(--text);
+}
+
+.load-time.instant {
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: color-mix(in oklab, var(--accent) 70%, var(--text));
+}
+
+/* ---------- Settings page ------------------------------------------------ */
+
+.settings {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  overflow: hidden;
+}
+.set-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 28px 12px;
+  border-right: 0.5px solid var(--separator);
+}
+.set-nav h2 {
+  margin: 0 10px 14px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.set-tab {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  corner-shape: superellipse(1.4);
+  color: var(--text-2);
+  text-align: left;
+}
+.set-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.set-tab.on {
+  background: var(--press);
+  color: var(--text);
+}
+.set-tab .icon {
+  color: currentColor;
+}
+.set-body {
+  overflow-y: auto;
+  padding: 32px 40px 48px;
+}
+.set-body > * {
+  max-width: 640px;
+}
+.set-body h3 {
+  margin: 0 0 18px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.set-h {
+  margin: 28px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.set-intro {
+  margin: -6px 0 20px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 0;
+  border-bottom: 0.5px solid var(--separator);
+}
+.set-text {
+  flex: 1;
+  min-width: 0;
+}
+.set-title {
+  font-weight: 500;
+}
+.set-detail {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.set-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.set-value {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.set-note {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--field);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.set-body select,
+.set-input,
+.set-search {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  outline: 0;
+  border-radius: var(--r-sm);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.set-search {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.set-input {
+  width: 220px;
+}
+.choice {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--press);
+}
+.choice button {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+.choice button.on {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 0 0 0.5px var(--ring), 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.toggle {
+  width: 38px;
+  height: 22px;
+  padding: 2px;
+  border-radius: 11px;
+  background: var(--press);
+  transition: background var(--fast) var(--ease);
+}
+.toggle span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform var(--med) var(--spring);
+}
+.toggle.on {
+  background: var(--accent);
+}
+.toggle.on span {
+  transform: translateX(16px);
+}
+.set-list {
+  display: flex;
+  flex-direction: column;
+}
+.set-item {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 0.5px solid var(--separator);
+}
+.set-item-main {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-item-sub {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.set-empty {
+  padding: 16px 0;
+  color: var(--text-2);
+}
+.btn:disabled {
+  opacity: 0.5;
+}

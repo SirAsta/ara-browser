@@ -41,6 +41,9 @@ export interface Settings {
   sleep_after_ms: number;
   search_template: string;
   reduce_motion: boolean;
+  preload: boolean;
+  ai_enabled: boolean;
+  ai_provider: string;
 }
 
 export interface UiState {
@@ -66,9 +69,12 @@ export interface Rect {
 }
 
 export const NEW_TAB_URL = "ara://newtab";
+export const SETTINGS_URL = "ara://settings";
 
 export interface LoadTiming {
   tab: number;
+  paint_ms: number;
+  instant: boolean;
   total_ms: number;
   ttfb_ms: number;
   dcl_ms: number;
@@ -112,6 +118,9 @@ const empty: Payload = {
       sleep_after_ms: 0,
       search_template: "",
       reduce_motion: false,
+      preload: true,
+      ai_enabled: false,
+      ai_provider: "anthropic",
     },
   },
   overlay: { kind: "none" },
@@ -187,6 +196,14 @@ export const api = {
   openInput: (text: string, replace: boolean) => invoke("open_input", { text, replace }),
   closeOverlay: () => invoke("close_overlay"),
   newTab: () => invoke("new_tab"),
+  openSettings: () => invoke("open_settings"),
+  passwords: () => invoke<{ origin: string; username: string; updated_ms: number }[]>("passwords"),
+  deletePassword: (origin: string, username: string) => invoke("delete_password", { origin, username }),
+  relaxedSites: () => invoke<string[]>("relaxed_sites"),
+  unrelaxSite: (host: string) => invoke("unrelax_site", { host }),
+  clearHistory: () => invoke("clear_history"),
+  setAiKey: (provider: string, key: string) => invoke("set_ai_key", { provider, key }),
+  hasAiKey: (provider: string) => invoke<boolean>("has_ai_key", { provider }),
   importBrowser: (browser: string) => invoke("import_browser", { browser }),
   saveLogin: (save: boolean) => invoke("save_login", { save }),
   prerender: (input: string) => invoke("prerender", { input }),
@@ -281,5 +298,7 @@ export function prerenderSoon(items: CmdItem[]) {
   const top = items[0];
   if (!top || !("url" in top) || !/^https?:/.test(top.url)) return;
   if (top.kind !== "navigate" && top.kind !== "search" && top.kind !== "siteSearch") return;
-  prerenderTimer = window.setTimeout(() => api.prerender(top.url), 220);
+  // Follows each keystroke (coalescing very fast typing); the hidden page is
+  // reused, so each step is just a navigation on a warm connection.
+  prerenderTimer = window.setTimeout(() => api.prerender(top.url), 40);
 }

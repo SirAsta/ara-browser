@@ -76,7 +76,7 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
             .iter()
             .filter(|t| {
                 s.ws.tab(**t)
-                    .is_none_or(|x| x.state == TabState::Sleeping || x.is_new_tab())
+                    .is_none_or(|x| x.state == TabState::Sleeping || x.is_internal())
             })
             .copied()
             .collect();
@@ -90,7 +90,7 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
         let visible: Vec<TabId> = if s.viewport.w > 1.0 && s.viewport.h > 1.0 {
             s.ws.on_screen()
                 .into_iter()
-                .filter(|t| !s.ws.tab(*t).is_some_and(|x| x.is_new_tab()))
+                .filter(|t| !s.ws.tab(*t).is_some_and(|x| x.is_internal()))
                 .collect()
         } else {
             vec![]
@@ -123,7 +123,7 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
             if let (Some(tab), Some(profile)) =
                 (s.ws.tab(t).cloned(), s.ws.profile_of_tab(t).cloned())
             {
-                if tab.is_new_tab() {
+                if tab.is_internal() {
                     continue;
                 }
                 let init = page::pinned_host_script(tab.home_url.as_deref());
@@ -443,13 +443,52 @@ pub fn prerender<R: Runtime>(app: &AppHandle<R>, input: &str) {
         .settings
         .search_template
         .clone();
-    let Some(url) = resolve_input(input, &template).filter(|u| u.starts_with("http")) else {
-        return;
+    if let Some(url) = resolve_input(input, &template).filter(|u| u.starts_with("http")) {
+        preload_url(app, url);
+    }
+}
+
+/// [`prewarm`] on the next run-loop turn, so the New Tab or Command Bar
+/// appears first and the warm-up never delays it.
+pub fn prewarm_soon<R: Runtime>(app: &AppHandle<R>) {
+    // Called on the main thread, run_on_main_thread would run inline; posting
+    // from another thread queues it behind the current turn instead.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let h = app.clone();
+        let _ = app.run_on_main_thread(move || prewarm(&h));
+    });
+}
+
+/// Opens a hidden page on the search engine's home as soon as the user
+/// starts a search, so DNS, TLS and a web process are ready before they type.
+pub fn prewarm<R: Runtime>(app: &AppHandle<R>) {
+    let home = {
+        let st = shared(app);
+        let s = st.lock().unwrap();
+        if s.prerender.is_some() {
+            return;
+        }
+        url::Url::parse(&s.ws.settings.search_template.replace("{q}", ""))
+            .ok()
+            .map(|u| format!("{}/", u.origin().ascii_serialization()))
     };
-    let (old, id, profile, rect) = {
+    if let Some(h) = home {
+        preload_url(app, h);
+    }
+}
+
+/// Loads `url` in the single hidden pre-load page, reusing it (and its
+/// warm connection and process) when it already exists.
+fn preload_url<R: Runtime>(app: &AppHandle<R>, url: String) {
+    enum Plan {
+        Navigate(TabId),
+        Create(TabId, ara_kernel::Profile, Rect, Option<TabId>),
+    }
+    let plan = {
         let st = shared(app);
         let mut s = st.lock().unwrap();
-        if s.prerender.as_ref().is_some_and(|p| p.url == url) {
+        if !s.ws.settings.preload {
             return;
         }
         let Some(profile) =
@@ -459,22 +498,38 @@ pub fn prerender<R: Runtime>(app: &AppHandle<R>, input: &str) {
         else {
             return;
         };
-        let old = s.prerender.take().map(|p| p.tab);
-        let id = s.ws.reserve_tab_id();
-        s.prerender = Some(crate::state::Prerender {
-            tab: id,
-            url: url.clone(),
-            finished: false,
-        });
-        (old, id, profile, s.viewport)
+        match s.prerender.as_mut() {
+            Some(p) if p.url == url => return,
+            Some(p) if p.profile == profile.data_key => {
+                p.url = url.clone();
+                p.finished = false;
+                Plan::Navigate(p.tab)
+            }
+            _ => {
+                let old = s.prerender.take().map(|p| p.tab);
+                let id = s.ws.reserve_tab_id();
+                s.prerender = Some(crate::state::Prerender {
+                    tab: id,
+                    url: url.clone(),
+                    finished: false,
+                    profile: profile.data_key.clone(),
+                });
+                Plan::Create(id, profile, s.viewport, old)
+            }
+        }
     };
     let engine = TauriEngine { app: app.clone() };
-    if let Some(o) = old {
-        engine.destroy(o);
-    }
-    if engine.create(id, &url, &profile, "", rect).is_ok() {
-        // Created and hidden in the same run-loop turn, so it never flashes.
-        engine.hide(id);
+    match plan {
+        Plan::Navigate(id) => engine.navigate(id, &url),
+        Plan::Create(id, profile, rect, old) => {
+            if let Some(o) = old {
+                engine.destroy(o);
+            }
+            if engine.create(id, &url, &profile, "", rect).is_ok() {
+                // Created and hidden in the same run-loop turn, so it never flashes.
+                engine.hide(id);
+            }
+        }
     }
 }
 
@@ -492,8 +547,18 @@ fn adopt_prerender<R: Runtime>(app: &AppHandle<R>, url: &str) -> bool {
     let adopted = {
         let st = shared(app);
         let mut s = st.lock().unwrap();
+        let profile =
+            s.ws.space(s.ws.active_space)
+                .and_then(|sp| s.ws.profile(sp.profile))
+                .map(|p| p.data_key.clone());
         match s.prerender.take() {
-            Some(p) if p.url == url => {
+            // Even when the URL differs, the warm page (process + connection)
+            // is faster than a new one: point it at the URL and use it.
+            Some(mut p) if Some(&p.profile) == profile.as_ref() => {
+                let retarget = p.url != url;
+                if retarget {
+                    p.finished = false;
+                }
                 s.tick();
                 s.overlay = Overlay::None;
                 let id = s.ws.open_reserved(p.tab, url);
@@ -540,7 +605,7 @@ pub fn warm<R: Runtime>(app: &AppHandle<R>, tab: TabId) {
     let go = {
         let st = shared(app);
         let mut s = st.lock().unwrap();
-        let sleeping = s.ws.tab(tab).is_some_and(|t| !t.is_new_tab()) && !s.live.contains(&tab);
+        let sleeping = s.ws.tab(tab).is_some_and(|t| !t.is_internal()) && !s.live.contains(&tab);
         if sleeping {
             if let Some(t) = s.ws.tabs.get_mut(&tab) {
                 t.state = ara_kernel::TabState::Live;
@@ -627,6 +692,7 @@ pub fn new_tab<R: Runtime>(app: &AppHandle<R>) {
         s.overlay = Overlay::None;
         s.ws.open_new_tab();
     });
+    prewarm_soon(app);
     let _ = app.emit("ara-ntp-focus", ());
 }
 
@@ -637,6 +703,9 @@ pub fn open_command_bar<R: Runtime>(app: &AppHandle<R>, replace: bool) {
         String::new()
     };
     set_overlay(app, Overlay::Command { prefill, replace });
+    if !replace {
+        prewarm_soon(app);
+    }
     let _ = app.emit("ara-command-focus", ());
 }
 
@@ -851,8 +920,21 @@ pub fn poll<R: Runtime>(app: &AppHandle<R>, tab: TabId) {
                 }
             }
             let mut timing_changed = false;
+            if let (Some(fp), Some(e)) = (f.fp, s.loads.get_mut(&tab)) {
+                if e.paint_ms == 0 && !e.instant {
+                    // Click → first paint: the wait before navigation started plus the page's own first paint.
+                    let lead = match f.n {
+                        Some([_, _, load]) if e.total_ms > 0 => {
+                            e.total_ms.saturating_sub(load as u64)
+                        }
+                        _ => 0,
+                    };
+                    e.paint_ms = (lead + fp as u64).max(1);
+                    timing_changed = true;
+                }
+            }
             if let (Some([ttfb, dcl, load]), Some(e)) = (f.n, s.loads.get_mut(&tab)) {
-                if e.load_ms == 0 {
+                if e.load_ms == 0 && !e.instant {
                     e.ttfb_ms = ttfb as u64;
                     e.dcl_ms = dcl as u64;
                     e.load_ms = load as u64;

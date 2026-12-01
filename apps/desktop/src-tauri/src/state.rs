@@ -67,6 +67,8 @@ pub struct Prerender {
     pub tab: TabId,
     pub url: String,
     pub finished: bool,
+    /// The Profile it was created for; a different Space may need another.
+    pub profile: String,
 }
 
 /// How long a page took to load, for the toolbar readout and benchmarks.
@@ -78,6 +80,10 @@ pub struct LoadTiming {
     pub ttfb_ms: u64,
     pub dcl_ms: u64,
     pub load_ms: u64,
+    /// From the click until the page first painted — what the user perceives.
+    pub paint_ms: u64,
+    /// The page was pre-loaded; it was on screen the moment Enter was pressed.
+    pub instant: bool,
 }
 
 pub type Shared = Mutex<App>;

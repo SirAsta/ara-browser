@@ -152,7 +152,12 @@ pub fn answer<R: Runtime>(app: &AppHandle<R>, save: bool) {
 }
 
 pub fn list<R: Runtime>(app: &AppHandle<R>) -> Vec<ara_vault::Saved> {
-    vault(app).map(|v| v.list()).unwrap_or_default()
+    vault(app)
+        .map(|v| v.list())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|s| !s.origin.starts_with("ara://"))
+        .collect()
 }
 
 /// Self-test hook: the username waiting in the save prompt, if any.

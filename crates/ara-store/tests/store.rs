@@ -109,3 +109,12 @@ fn history_records_merges_and_ranks() {
         "an empty imported title doesn't erase a real one"
     );
 }
+
+#[test]
+fn clear_history_empties_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = Store::open(&dir.path().join("x.db")).unwrap();
+    s.record_visit("https://a.com/", "A").unwrap();
+    s.clear_history().unwrap();
+    assert!(s.top_history(10).is_empty());
+}

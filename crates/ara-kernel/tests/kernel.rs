@@ -493,3 +493,24 @@ fn open_reserved_takes_the_place_of_the_active_new_tab_page() {
     assert_eq!(today.len(), 2);
     assert_eq!(today[0], r);
 }
+
+#[test]
+fn settings_page_is_internal_reused_and_never_archived() {
+    let mut w = ws();
+    let s1 = w.open_settings();
+    assert_eq!(w.tab(s1).unwrap().url, SETTINGS_URL);
+    assert!(w.tab(s1).unwrap().is_internal());
+    assert_eq!(w.tab(s1).unwrap().display_title(), "Settings");
+    w.open_tab("https://a.com/", Zone::Today, true);
+    assert_eq!(w.open_settings(), s1);
+    assert_eq!(w.active_tab(), Some(s1));
+    w.close_tab(s1);
+    assert!(w.archive.is_empty());
+}
+
+#[test]
+fn ai_is_off_and_preloading_on_by_default() {
+    let s = Settings::default();
+    assert!(!s.ai_enabled);
+    assert!(s.preload);
+}
