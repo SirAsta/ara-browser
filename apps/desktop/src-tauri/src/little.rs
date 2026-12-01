@@ -32,11 +32,20 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, url: Option<String>) {
     {
         b = b
             .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(LogicalPosition::new(14.0, 22.0));
+            .hidden_title(true);
     }
     if let Ok(w) = b.build() {
         crate::platform::guard_webview(w.as_ref());
+        crate::platform::place_traffic_lights(&w.as_ref().window(), 14.0, 22.0);
+        let win = w.as_ref().window();
+        w.as_ref().window().on_window_event(move |e| {
+            if matches!(
+                e,
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_)
+            ) {
+                crate::platform::place_traffic_lights(&win, 14.0, 22.0);
+            }
+        });
         if let Some(u) = url {
             navigate(app, &label, &u);
         }

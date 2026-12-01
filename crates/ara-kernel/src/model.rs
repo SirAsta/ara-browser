@@ -65,9 +65,19 @@ pub struct Tab {
     pub audible: bool,
 }
 
+/// The URL of Ara's built-in New Tab page. It is drawn by the chrome, not a webview.
+pub const NEW_TAB_URL: &str = "ara://newtab";
+
 impl Tab {
+    pub fn is_new_tab(&self) -> bool {
+        self.url == NEW_TAB_URL
+    }
+
     /// The user's rename if any, else the page title, else the URL.
     pub fn display_title(&self) -> &str {
+        if self.is_new_tab() {
+            return "New Tab";
+        }
         if let Some(t) = self.custom_title.as_deref().filter(|t| !t.is_empty()) {
             return t;
         }

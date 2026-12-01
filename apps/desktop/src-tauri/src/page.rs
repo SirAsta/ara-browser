@@ -65,13 +65,21 @@ pub const INIT_SCRIPT: &str = r#"
 
 /// Evaluated periodically on visible tabs; returns page facts as JSON.
 pub const POLL_SCRIPT: &str = r#"(() => {
-  const icon = document.querySelector('link[rel~="icon"][href], link[rel="apple-touch-icon"][href]');
+  const links = Array.from(document.querySelectorAll('link[rel~="icon"][href], link[rel^="apple-touch-icon"][href]'));
+  const score = (l) => {
+    if (/svg/.test(l.type || '') || /\.svg(\?|#|$)/i.test(l.href)) return 1000;
+    const s = parseInt(((l.sizes && l.sizes.value) || '').split(/x/i)[0], 10) || (/apple/.test(l.rel) ? 180 : 16);
+    return s >= 32 ? 500 - Math.abs(64 - s) : s;
+  };
+  const icon = links.sort((a, b) => score(b) - score(a))[0];
   const media = Array.from(document.querySelectorAll('video, audio'));
+  const nav = performance.getEntriesByType('navigation')[0];
   return JSON.stringify({
     u: location.href,
     t: document.title,
     f: icon ? icon.href : (location.protocol.startsWith('http') ? location.origin + '/favicon.ico' : ''),
-    a: media.some(m => !m.paused && !m.muted && m.volume > 0 && m.readyState > 2)
+    a: media.some(m => !m.paused && !m.muted && m.volume > 0 && m.readyState > 2),
+    n: nav && nav.loadEventEnd > 0 ? [nav.responseStart, nav.domContentLoadedEventEnd, nav.loadEventEnd].map(Math.round) : null
   });
 })()"#;
 
@@ -81,6 +89,9 @@ pub struct PageFacts {
     pub t: String,
     pub f: String,
     pub a: bool,
+    /// Navigation timing: [time to first byte, content ready, fully loaded], ms.
+    #[serde(default)]
+    pub n: Option<[f64; 3]>,
 }
 
 /// Parses the result of [`POLL_SCRIPT`]. Engines return the value JSON-encoded,

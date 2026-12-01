@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
+use std::time::Instant;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ara_kernel::{TabId, Workspace};
@@ -43,6 +44,25 @@ pub struct App {
     pub last_payload: String,
     pub little_seq: u32,
     pub guard: crate::page::PageGuard,
+    /// Best known icon per host, so new tabs show one immediately.
+    pub favicons: HashMap<String, String>,
+    /// When the current navigation in each tab began (user action or load start).
+    pub nav_start: HashMap<TabId, Instant>,
+    /// Last measured page load per tab, shown in the toolbar.
+    pub loads: HashMap<TabId, LoadTiming>,
+    /// Where page previews for the New Tab page are kept.
+    pub thumbs_dir: Option<std::path::PathBuf>,
+}
+
+/// How long a page took to load, for the toolbar readout and benchmarks.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Default)]
+pub struct LoadTiming {
+    pub tab: u64,
+    /// From the click (or load start) to the page's load event, as seen by Ara.
+    pub total_ms: u64,
+    pub ttfb_ms: u64,
+    pub dcl_ms: u64,
+    pub load_ms: u64,
 }
 
 pub type Shared = Mutex<App>;
@@ -73,6 +93,10 @@ impl App {
             last_payload: String::new(),
             little_seq: 0,
             guard: Default::default(),
+            favicons: HashMap::new(),
+            nav_start: HashMap::new(),
+            loads: HashMap::new(),
+            thumbs_dir: None,
         }
     }
 
@@ -108,6 +132,7 @@ impl App {
             );
             let _ = store.put("shield.zaps", self.shield.all_zaps());
             let _ = store.put("rules", &self.rules);
+            let _ = store.put("favicons", &self.favicons);
         }
         self.dirty = false;
     }

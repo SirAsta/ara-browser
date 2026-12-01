@@ -28,6 +28,7 @@ tauri = { version = "2.13", features = ["unstable", "macos-private-api"] }
 tauri-plugin-clipboard-manager = "2"
 serde.workspace = true
 serde_json.workspace = true
+base64 = "0.22"
 url.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]

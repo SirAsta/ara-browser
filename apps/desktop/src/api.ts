@@ -65,7 +65,18 @@ export interface Rect {
   h: number;
 }
 
+export const NEW_TAB_URL = "ara://newtab";
+
+export interface LoadTiming {
+  tab: number;
+  total_ms: number;
+  ttfb_ms: number;
+  dcl_ms: number;
+  load_ms: number;
+}
+
 export interface Payload {
+  load?: LoadTiming | null;
   state: UiState;
   overlay: Overlay;
   focus_mode: boolean;
@@ -119,6 +130,7 @@ function invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promi
   if (cmd === "activate") setStore("state", "active_tab", args!.tab as number);
   if (cmd === "switch_space") setStore("state", "active_space", args!.space as number);
   if (cmd === "set_settings") setStore("state", "settings", args!.patch as object);
+  if (cmd === "thumbnails") return Promise.resolve({} as T);
   if (cmd === "cmd_query")
     return Promise.resolve([
       { kind: "search", q: "rust async book", url: "" },
@@ -173,6 +185,8 @@ export const api = {
   run: (item: CmdItem, replace: boolean) => invoke("cmd_run", { item, replace }),
   openInput: (text: string, replace: boolean) => invoke("open_input", { text, replace }),
   closeOverlay: () => invoke("close_overlay"),
+  newTab: () => invoke("new_tab"),
+  thumbnails: (urls: string[]) => invoke<Record<string, string>>("thumbnails", { urls }),
   commandBar: (replace = false) => invoke("open_command_bar", { replace }),
   activate: (tab: number) => invoke("activate", { tab }),
   close: (tab: number) => invoke("close_tab", { tab }),

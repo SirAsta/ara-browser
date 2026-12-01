@@ -16,6 +16,13 @@ mod fallback {
         (true, true)
     }
     pub fn update_content_rules<R: Runtime>(_app: &AppHandle<R>) {}
+    pub fn snapshot_jpeg<R: Runtime>(
+        _wv: &Webview<R>,
+        _w: f64,
+        _done: impl FnOnce(Vec<u8>) + Send + 'static,
+    ) {
+    }
+    pub fn place_traffic_lights<R: Runtime>(_w: &tauri::Window<R>, _left: f64, _center_y: f64) {}
     pub fn rules_ready() -> bool {
         true
     }

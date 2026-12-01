@@ -52,6 +52,17 @@ impl Shield {
         Shield::from_lists(&[lists::EASYLIST, lists::EASYPRIVACY])
     }
 
+    /// Copies the user's relaxed sites and zaps from `other`, so a shield
+    /// built in the background can replace a placeholder without losing them.
+    pub fn adopt_settings(&mut self, other: &Shield) {
+        self.relaxed.extend(other.relaxed.iter().cloned());
+        for (host, sels) in &other.zaps {
+            for sel in sels {
+                self.zap(host, sel);
+            }
+        }
+    }
+
     /// True if `host` or any parent domain has been relaxed.
     pub fn is_relaxed(&self, host: &str) -> bool {
         let h = normalize_host(host);

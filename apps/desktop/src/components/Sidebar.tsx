@@ -1,5 +1,5 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
-import { activeSpace, api, store, type UiNode, type UiTab } from "../api";
+import { activeSpace, api, NEW_TAB_URL, store, type UiNode, type UiTab } from "../api";
 import { dropInto, endDrag, hover, spotFor, startDrag } from "../dnd";
 import { Favicon } from "./Favicon";
 import { Icon } from "./Icon";
@@ -54,7 +54,7 @@ export function TabRow(props: {
         const after = (e.currentTarget as HTMLElement).classList.contains("drop-after");
         dropInto(zone(), props.index + (after ? 1 : 0));
       }}
-      onClick={() => api.activate(props.tab.id)}
+      onMouseDown={(e) => e.button === 0 && !editing() && api.activate(props.tab.id)}
       onDblClick={() => props.zone !== "today" && setEditing(true)}
       onAuxClick={(e) => e.button === 1 && api.close(props.tab.id)}
       onContextMenu={(e) => {
@@ -63,7 +63,9 @@ export function TabRow(props: {
       }}
       title={props.tab.url}
     >
-      <Favicon url={props.tab.url} src={props.tab.favicon} />
+      <Show when={props.tab.url !== NEW_TAB_URL} fallback={<Icon name="tabs" />}>
+        <Favicon url={props.tab.url} src={props.tab.favicon} />
+      </Show>
       <span class="title">
         <Show when={editing()} fallback={props.tab.title || props.tab.url}>
           <InlineEdit
@@ -183,7 +185,7 @@ export function Favorites(props: { compact?: boolean }) {
               e.preventDefault();
               dropInto({ zone: "favorites" }, i() + 1);
             }}
-            onClick={() => api.activate(t.id)}
+            onMouseDown={(e) => e.button === 0 && api.activate(t.id)}
             onContextMenu={(e) => {
               e.preventDefault();
               tabMenu(t, "favorites", () => {});
@@ -288,7 +290,7 @@ export function Sidebar(props: { onNewSpace: () => void }) {
       <div class="side-scroll">
         <Favorites />
         <div class="group">
-          <Section label="Pinned" onDrop={() => dropInto({ zone: "pinned", folder: null }, 1e9)}>
+          <Section label="Bookmarks" onDrop={() => dropInto({ zone: "pinned", folder: null }, 1e9)}>
             <button class="mini" onClick={() => api.createFolder(null, "New Folder")}>
               New folder
             </button>
@@ -313,14 +315,14 @@ export function Sidebar(props: { onNewSpace: () => void }) {
           </Show>
         </div>
         <div class="group">
-          <Section label="Today" onDrop={() => dropInto({ zone: "today" }, 0)}>
+          <Section label="Tabs" onDrop={() => dropInto({ zone: "today" }, 0)}>
             <Show when={(space()?.today.length ?? 0) > 0}>
               <button class="mini" onClick={() => api.clearToday()}>
                 Clear
               </button>
             </Show>
           </Section>
-          <div class="row muted" onClick={() => api.commandBar(false)}>
+          <div class="row muted" onMouseDown={(e) => e.button === 0 && api.newTab()}>
             <Icon name="plus" />
             <span class="title">New Tab</span>
             <span class="kbd">⌘T</span>

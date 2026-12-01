@@ -420,3 +420,37 @@ fn repair_moves_old_default_search_to_google() {
         "a deliberate choice stays"
     );
 }
+
+#[test]
+fn new_tab_page_is_a_today_tab_and_reused_when_blank() {
+    let mut w = ws();
+    let a = w.open_new_tab();
+    assert_eq!(w.tab(a).unwrap().url, NEW_TAB_URL);
+    assert!(w.tab(a).unwrap().is_new_tab());
+    assert_eq!(w.tab(a).unwrap().display_title(), "New Tab");
+    assert_eq!(w.active_tab(), Some(a));
+    let b = w.open_tab("https://a.com/", Zone::Today, true);
+    assert_eq!(w.open_new_tab(), a, "an untouched New Tab is reused");
+    assert_eq!(w.space(w.active_space).unwrap().today.len(), 2);
+    let _ = b;
+}
+
+#[test]
+fn closing_new_tab_page_does_not_archive_it() {
+    let mut w = ws();
+    let a = w.open_new_tab();
+    w.close_tab(a);
+    assert!(w.tab(a).is_none());
+    assert!(w.archive.is_empty());
+}
+
+#[test]
+fn new_tab_pages_never_sleep_or_archive() {
+    let mut w = ws();
+    let a = w.open_new_tab();
+    w.open_tab("https://b.com/", Zone::Today, true);
+    w.set_now(1_000 + 13 * HOUR);
+    assert!(!w.sleep_candidates().contains(&a));
+    w.archive_sweep();
+    assert!(w.archive.iter().all(|x| x.tab.url != NEW_TAB_URL));
+}

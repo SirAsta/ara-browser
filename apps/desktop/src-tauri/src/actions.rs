@@ -13,6 +13,7 @@ use crate::engine::{self, Engine, TauriEngine, MAIN, OVERLAY, PEEK};
 use crate::layout::{centered, split_rects, Rect};
 use crate::page::{self, PageMessage};
 use crate::state::{Overlay, Shared};
+use std::time::{Duration, Instant};
 
 /// Height of the Peek frame header drawn by the overlay.
 const PEEK_BAR: f64 = 36.0;
@@ -25,6 +26,7 @@ struct ShieldInfo {
 
 #[derive(Serialize)]
 struct Payload<'a> {
+    load: Option<crate::state::LoadTiming>,
     state: UiState,
     overlay: &'a Overlay,
     focus_mode: bool,
@@ -72,7 +74,10 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
         let gone: Vec<TabId> = s
             .live
             .iter()
-            .filter(|t| s.ws.tab(**t).is_none_or(|x| x.state == TabState::Sleeping))
+            .filter(|t| {
+                s.ws.tab(**t)
+                    .is_none_or(|x| x.state == TabState::Sleeping || x.is_new_tab())
+            })
             .copied()
             .collect();
         for t in gone {
@@ -81,8 +86,12 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
             ops.push(Op::Destroy(t));
         }
 
-        let visible = if s.viewport.w > 1.0 && s.viewport.h > 1.0 {
+        // New Tab pages are drawn by the chrome; they never get a webview.
+        let visible: Vec<TabId> = if s.viewport.w > 1.0 && s.viewport.h > 1.0 {
             s.ws.on_screen()
+                .into_iter()
+                .filter(|t| !s.ws.tab(*t).is_some_and(|x| x.is_new_tab()))
+                .collect()
         } else {
             vec![]
         };
@@ -127,7 +136,10 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
         }
 
         let host = s.active_host();
+        fill_default_favicons(&mut s);
+        let load = s.ws.active_tab().and_then(|t| s.loads.get(&t).copied());
         let payload = serde_json::to_string(&Payload {
+            load,
             state: s.ws.snapshot(),
             overlay: &s.overlay,
             focus_mode: s.focus_mode,
@@ -271,6 +283,40 @@ fn ensure_overlay<R: Runtime>(
     }
 }
 
+fn host_of(url: &str) -> Option<String> {
+    url::Url::parse(url)
+        .ok()?
+        .host_str()
+        .map(|h| h.trim_start_matches("www.").to_string())
+}
+
+/// Gives every web tab an icon right away: the one we last saw for its
+/// host, or the site's /favicon.ico until the page tells us better.
+fn fill_default_favicons(s: &mut crate::state::App) {
+    let missing: Vec<(TabId, String)> =
+        s.ws.tabs
+            .values()
+            .filter(|t| t.favicon.is_none() && t.url.starts_with("http"))
+            .map(|t| (t.id, t.url.clone()))
+            .collect();
+    for (id, url) in missing {
+        let guess = host_of(&url)
+            .and_then(|h| s.favicons.get(&h).cloned())
+            .or_else(|| {
+                url::Url::parse(&url)
+                    .ok()
+                    .map(|u| format!("{}/favicon.ico", u.origin().ascii_serialization()))
+            });
+        s.ws.update_tab(
+            id,
+            TabUpdate {
+                favicon: guess,
+                ..Default::default()
+            },
+        );
+    }
+}
+
 // ----- navigation --------------------------------------------------------
 
 /// Turns Command Bar text into a URL: a URL as typed, or a search.
@@ -297,7 +343,9 @@ pub fn open_url<R: Runtime>(app: &AppHandle<R>, url: &str, replace: bool, backgr
                 OpenAs::Peek => s.overlay = Overlay::Peek { url: url.into() },
                 OpenAs::Tab => {
                     let space = ara_kernel::SpaceId(rule.space);
-                    s.ws.open_tab_in(space, url, Zone::Today, !(background || rule.background));
+                    let id =
+                        s.ws.open_tab_in(space, url, Zone::Today, !(background || rule.background));
+                    s.nav_start.insert(id, Instant::now());
                 }
             }
             return;
@@ -305,12 +353,14 @@ pub fn open_url<R: Runtime>(app: &AppHandle<R>, url: &str, replace: bool, backgr
         match (replace, s.ws.active_tab()) {
             (true, Some(t)) => {
                 let target = s.ws.open_from(t, url);
+                s.nav_start.insert(target, Instant::now());
                 if target == t && s.live.contains(&t) {
                     navigate = Some((t, url.to_string()));
                 }
             }
             _ => {
-                s.ws.open_tab(url, Zone::Today, !background);
+                let id = s.ws.open_tab(url, Zone::Today, !background);
+                s.nav_start.insert(id, Instant::now());
             }
         }
     });
@@ -385,6 +435,15 @@ pub fn focus_active<R: Runtime>(app: &AppHandle<R>) {
     if let Some(t) = active_tab(app) {
         TauriEngine { app: app.clone() }.focus(t);
     }
+}
+
+/// Opens the New Tab page (reusing an untouched one) and focuses its search.
+pub fn new_tab<R: Runtime>(app: &AppHandle<R>) {
+    with(app, |s| {
+        s.overlay = Overlay::None;
+        s.ws.open_new_tab();
+    });
+    let _ = app.emit("ara-ntp-focus", ());
 }
 
 pub fn open_command_bar<R: Runtime>(app: &AppHandle<R>, replace: bool) {
@@ -494,6 +553,21 @@ pub fn page_title<R: Runtime>(app: &AppHandle<R>, label: &str, title: String) {
 pub fn page_started<R: Runtime>(app: &AppHandle<R>, label: &str, url: &str) {
     if let Some(t) = source_tab(label) {
         inject_cosmetics(app, t, url);
+        shared(app)
+            .lock()
+            .unwrap()
+            .nav_start
+            .entry(t)
+            .or_insert_with(Instant::now);
+        // Title and icon usually exist well before the load event; ask early.
+        for ms in [250u64, 700, 1500] {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(ms));
+                let h = app.clone();
+                let _ = app.run_on_main_thread(move || poll(&h, t));
+            });
+        }
         with(app, |s| {
             s.ws.update_tab(
                 t,
@@ -514,7 +588,21 @@ pub fn page_started<R: Runtime>(app: &AppHandle<R>, label: &str, url: &str) {
 pub fn page_finished<R: Runtime>(app: &AppHandle<R>, label: &str, url: &str) {
     if let Some(t) = source_tab(label) {
         inject_cosmetics(app, t, url);
+        {
+            let st = shared(app);
+            let mut s = st.lock().unwrap();
+            if let Some(start) = s.nav_start.remove(&t) {
+                let total = start.elapsed().as_millis() as u64;
+                let e = s.loads.entry(t).or_default();
+                *e = crate::state::LoadTiming {
+                    tab: t.0,
+                    total_ms: total,
+                    ..Default::default()
+                };
+            }
+        }
         poll(app, t);
+        schedule_thumbnail(app, t, url.to_string());
     } else if label.starts_with("little-") {
         let _ = app.emit(
             "ara-little",
@@ -548,13 +636,28 @@ pub fn poll<R: Runtime>(app: &AppHandle<R>, tab: TabId) {
         };
         let changed = {
             let st = shared(&app2);
-            let s = st.lock().unwrap();
-            s.ws.tab(tab).is_some_and(|t| {
-                t.url != f.u
-                    || t.title != f.t
-                    || t.audible != f.a
-                    || t.favicon.as_deref().unwrap_or("") != f.f
-            })
+            let mut s = st.lock().unwrap();
+            if !f.f.is_empty() && !f.f.ends_with("/favicon.ico") {
+                if let Some(h) = host_of(&f.u) {
+                    s.favicons.insert(h, f.f.clone());
+                }
+            }
+            let mut timing_changed = false;
+            if let (Some([ttfb, dcl, load]), Some(e)) = (f.n, s.loads.get_mut(&tab)) {
+                if e.load_ms == 0 {
+                    e.ttfb_ms = ttfb as u64;
+                    e.dcl_ms = dcl as u64;
+                    e.load_ms = load as u64;
+                    timing_changed = true;
+                }
+            }
+            timing_changed
+                || s.ws.tab(tab).is_some_and(|t| {
+                    t.url != f.u
+                        || t.title != f.t
+                        || t.audible != f.a
+                        || t.favicon.as_deref().unwrap_or("") != f.f
+                })
         };
         if changed {
             let app3 = app2.clone();
@@ -602,4 +705,57 @@ pub fn housekeeping<R: Runtime>(app: &AppHandle<R>, tick: u64) {
     }
     let st = shared(app);
     st.lock().unwrap().persist();
+}
+
+fn thumb_path(dir: &std::path::Path, url: &str) -> std::path::PathBuf {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in url.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    dir.join(format!("{h:016x}.jpg"))
+}
+
+/// Saves a small preview of the page for the New Tab page's Recent cards.
+fn schedule_thumbnail<R: Runtime>(app: &AppHandle<R>, tab: TabId, url: String) {
+    let Some(dir) = shared(app).lock().unwrap().thumbs_dir.clone() else {
+        return;
+    };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(900));
+        let h = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Some(wv) = h.get_webview(&engine::tab_label(tab)) {
+                let path = thumb_path(&dir, &url);
+                crate::platform::snapshot_jpeg(&wv, 520.0, move |bytes| {
+                    let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path));
+                    let _ = std::fs::write(&path, bytes);
+                });
+            }
+        });
+    });
+}
+
+/// Page previews as data URLs, for URLs that have one.
+pub fn thumbnails<R: Runtime>(
+    app: &AppHandle<R>,
+    urls: &[String],
+) -> std::collections::HashMap<String, String> {
+    use base64::Engine as _;
+    let Some(dir) = shared(app).lock().unwrap().thumbs_dir.clone() else {
+        return Default::default();
+    };
+    urls.iter()
+        .filter_map(|u| {
+            let bytes = std::fs::read(thumb_path(&dir, u)).ok()?;
+            Some((
+                u.clone(),
+                format!(
+                    "data:image/jpeg;base64,{}",
+                    base64::engine::general_purpose::STANDARD.encode(bytes)
+                ),
+            ))
+        })
+        .collect()
 }

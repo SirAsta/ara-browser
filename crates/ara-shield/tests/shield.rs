@@ -147,3 +147,19 @@ fn network_rules_drop_cosmetic_actions_and_keep_relax() {
         "ignore-previous-rules"
     );
 }
+
+#[test]
+fn adopting_settings_keeps_relax_and_zaps_across_list_reloads() {
+    let mut empty = Shield::from_lists(&[]);
+    empty.relax("site.com");
+    empty.zap("news.com", "#wall");
+    let mut full = shield();
+    full.adopt_settings(&empty);
+    assert!(full.is_relaxed("site.com"));
+    assert_eq!(full.zaps_for("news.com"), vec!["#wall".to_string()]);
+    assert!(full.should_block(
+        "https://ads.example.com/x.js",
+        "https://other.com/",
+        "script"
+    ));
+}

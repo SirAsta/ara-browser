@@ -14,8 +14,11 @@ use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use crate::actions::shared;
 
-/// Corner radius of the content card, matching the chrome's CSS token.
-pub const CARD_RADIUS: f64 = 10.0;
+/// Corner radius of the content card, matching the window's own corners.
+pub const CARD_RADIUS: f64 = 16.0;
+/// kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner: the bottom corners (WKWebView's layer is flipped). The
+/// page sits under the toolbar, so only its bottom meets the window edge.
+const BOTTOM_CORNERS: usize = 4 | 8;
 
 /// WebKit rejects content rule lists over 150k rules; Safari blockers use ~50k chunks.
 const RULES_PER_LIST: usize = 50_000;
@@ -148,6 +151,7 @@ pub fn style_page<R: Runtime>(wv: &Webview<R>) {
         let layer: *mut AnyObject = msg_send![view, layer];
         if !layer.is_null() {
             let _: () = msg_send![layer, setCornerRadius: CARD_RADIUS];
+            let _: () = msg_send![layer, setMaskedCorners: BOTTOM_CORNERS];
             let _: () = msg_send![layer, setMasksToBounds: true];
         }
         attach_rules(view);
@@ -345,4 +349,106 @@ fn apply_all<R: Runtime>(app: &AppHandle<R>) {
             let _ = wv.with_webview(|pw| unsafe { attach_rules(pw.inner() as *mut AnyObject) });
         }
     }
+}
+
+/// Takes a JPEG preview of a webview, `width` points wide, and hands the
+/// bytes to `done` on the main thread.
+pub fn snapshot_jpeg<R: Runtime>(
+    wv: &Webview<R>,
+    width: f64,
+    done: impl FnOnce(Vec<u8>) + Send + 'static,
+) {
+    let _ = wv.with_webview(move |pw| unsafe {
+        let view = pw.inner() as *mut AnyObject;
+        let (Some(cfg_cls), Some(num_cls)) = (
+            AnyClass::get(c"WKSnapshotConfiguration"),
+            AnyClass::get(c"NSNumber"),
+        ) else {
+            return;
+        };
+        let cfg: *mut AnyObject = msg_send![cfg_cls, new];
+        let Some(cfg) = Retained::from_raw(cfg) else {
+            return;
+        };
+        let w: *mut AnyObject = msg_send![num_cls, numberWithDouble: width];
+        let _: () = msg_send![&*cfg, setSnapshotWidth: w];
+        let done = RefCell::new(Some(done));
+        let block = RcBlock::new(move |image: *mut AnyObject, _err: *mut NSError| {
+            if image.is_null() {
+                return;
+            }
+            let tiff: *mut AnyObject = msg_send![image, TIFFRepresentation];
+            let (Some(rep_cls), Some(dict_cls)) = (
+                AnyClass::get(c"NSBitmapImageRep"),
+                AnyClass::get(c"NSDictionary"),
+            ) else {
+                return;
+            };
+            let rep: *mut AnyObject = msg_send![rep_cls, imageRepWithData: tiff];
+            if rep.is_null() {
+                return;
+            }
+            let key = NSString::from_str("NSImageCompressionFactor");
+            let q: *mut AnyObject = msg_send![num_cls, numberWithDouble: 0.62f64];
+            let props: *mut AnyObject = msg_send![dict_cls, dictionaryWithObject: q, forKey: &*key];
+            // NSBitmapImageFileTypeJPEG = 3
+            let data: *mut AnyObject =
+                msg_send![rep, representationUsingType: 3usize, properties: props];
+            if data.is_null() {
+                return;
+            }
+            let len: usize = msg_send![data, length];
+            let ptr: *const u8 = msg_send![data, bytes];
+            let bytes = std::slice::from_raw_parts(ptr, len).to_vec();
+            if let Some(f) = done.borrow_mut().take() {
+                f(bytes);
+            }
+        });
+        let _: () =
+            msg_send![view, takeSnapshotWithConfiguration: &*cfg, completionHandler: &*block];
+    });
+}
+
+/// Puts the close/minimize/zoom buttons `left` points from the window edge,
+/// vertically centered `center_y` points from the top. AppKit resets them on
+/// resize and focus changes, so callers re-apply this on those events.
+pub fn place_traffic_lights<R: Runtime>(window: &tauri::Window<R>, left: f64, center_y: f64) {
+    let Ok(ns_window) = window.ns_window() else {
+        return;
+    };
+    let ns_window = ns_window as usize;
+    let _ = window.run_on_main_thread(move || unsafe {
+        let win = ns_window as *mut AnyObject;
+        let close: *mut AnyObject = msg_send![win, standardWindowButton: 0usize];
+        let mini: *mut AnyObject = msg_send![win, standardWindowButton: 1usize];
+        let zoom: *mut AnyObject = msg_send![win, standardWindowButton: 2usize];
+        if close.is_null() || mini.is_null() {
+            return;
+        }
+        let titlebar: *mut AnyObject = msg_send![close, superview];
+        let container: *mut AnyObject = if titlebar.is_null() {
+            std::ptr::null_mut()
+        } else {
+            msg_send![titlebar, superview]
+        };
+        if container.is_null() {
+            return;
+        }
+        let close_f: NSRect = msg_send![close, frame];
+        let mini_f: NSRect = msg_send![mini, frame];
+        let spacing = mini_f.origin.x - close_f.origin.x;
+        let bar_h = (center_y * 2.0).max(close_f.size.height);
+        let win_f: NSRect = msg_send![win, frame];
+        let mut c: NSRect = msg_send![container, frame];
+        c.size.height = bar_h;
+        c.origin.y = win_f.size.height - bar_h;
+        let _: () = msg_send![container, setFrame: c];
+        let y = (bar_h - close_f.size.height) / 2.0;
+        for (i, b) in [close, mini, zoom].into_iter().enumerate() {
+            if b.is_null() {
+                continue;
+            }
+            let _: () = msg_send![b, setFrameOrigin: NSPoint::new(left + i as f64 * spacing, y)];
+        }
+    });
 }

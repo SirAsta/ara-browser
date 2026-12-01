@@ -27,7 +27,9 @@ fn load_state(app: &tauri::AppHandle) -> App {
     let dir = std::env::var_os("ARA_DATA_DIR")
         .map(std::path::PathBuf::from)
         .or_else(|| app.path().app_data_dir().ok());
-    let store = dir.and_then(|dir| Store::open(&dir.join("ara.db")).ok());
+    let store = dir
+        .as_ref()
+        .and_then(|dir| Store::open(&dir.join("ara.db")).ok());
     let mut ws = store
         .as_ref()
         .and_then(|s| s.load_workspace())
@@ -47,7 +49,8 @@ fn load_state(app: &tauri::AppHandle) -> App {
             ws.mark_sleeping(t);
         }
     }
-    let mut shield = Shield::bundled();
+    // Lists are parsed in the background after the window is up (see run()).
+    let mut shield = Shield::from_lists(&[]);
     let mut rules: Vec<Rule> = vec![];
     if let Some(s) = &store {
         for h in s.get::<Vec<String>>("shield.relaxed").unwrap_or_default() {
@@ -63,7 +66,15 @@ fn load_state(app: &tauri::AppHandle) -> App {
         }
         rules = s.get("rules").unwrap_or_default();
     }
-    App::new(ws, store, shield, rules)
+    let favicons = store
+        .as_ref()
+        .and_then(|s| s.get("favicons"))
+        .unwrap_or_default();
+    let thumbs_dir = dir.clone().map(|d| d.join("thumbs"));
+    let mut app = App::new(ws, store, shield, rules);
+    app.favicons = favicons;
+    app.thumbs_dir = thumbs_dir;
+    app
 }
 
 pub fn run() {
@@ -90,7 +101,6 @@ pub fn run() {
                 b = b
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
-                    .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
                     .effects(WindowEffectsConfig {
                         effects: vec![Effect::Sidebar],
                         state: Some(EffectState::FollowsWindowActiveState),
@@ -101,7 +111,35 @@ pub fn run() {
             }
             let main = b.build()?;
             platform::guard_webview(main.as_ref());
-            platform::update_content_rules(&handle);
+            platform::place_traffic_lights(&main.as_ref().window(), 16.0, 21.0);
+            {
+                let w = main.as_ref().window();
+                main.as_ref().window().on_window_event(move |e| {
+                    if matches!(
+                        e,
+                        tauri::WindowEvent::Resized(_)
+                            | tauri::WindowEvent::Focused(_)
+                            | tauri::WindowEvent::ScaleFactorChanged { .. }
+                            | tauri::WindowEvent::ThemeChanged(_)
+                    ) {
+                        platform::place_traffic_lights(&w, 16.0, 21.0);
+                    }
+                });
+            }
+            {
+                let handle = handle.clone();
+                std::thread::spawn(move || {
+                    let full = Shield::bundled();
+                    {
+                        let st = handle.state::<state::Shared>();
+                        let mut s = st.lock().unwrap();
+                        let mut full = full;
+                        full.adopt_settings(&s.shield);
+                        s.shield = full;
+                    }
+                    platform::update_content_rules(&handle);
+                });
+            }
             if std::env::var_os("ARA_SELFTEST").is_some() {
                 selftest::spawn(handle.clone());
             }
@@ -127,6 +165,8 @@ pub fn run() {
             commands::cmd_run,
             commands::open_input,
             commands::close_overlay,
+            commands::new_tab,
+            commands::thumbnails,
             commands::open_command_bar,
             commands::activate,
             commands::close_tab,

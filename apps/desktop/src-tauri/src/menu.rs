@@ -180,7 +180,7 @@ fn set_placement<R: Runtime>(app: &AppHandle<R>, p: Placement) {
 /// Runs a menu or Command Bar action by id.
 pub fn run_action<R: Runtime>(app: &AppHandle<R>, id: &str) {
     match id {
-        "new-tab" => actions::open_command_bar(app, false),
+        "new-tab" => actions::new_tab(app),
         "open-location" => actions::open_command_bar(app, true),
         "little" => little::open(app, None),
         "close-tab" => {

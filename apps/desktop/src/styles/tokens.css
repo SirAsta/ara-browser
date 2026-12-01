@@ -7,11 +7,12 @@
   --accent: #3b82f6;
 
   /* Light */
-  --backdrop: rgba(245, 245, 245, 0.74);
+  --backdrop: rgba(250, 250, 250, 0.42);
   --text: #090b0c;
   --text-2: #737373;
   --text-3: #a1a1a1;
   --icon: #737373;
+  --tool: rgba(9, 11, 12, 0.5);
   --hover: rgba(9, 11, 12, 0.05);
   --press: rgba(9, 11, 12, 0.08);
   --ring: rgba(10, 10, 10, 0.15);
@@ -19,11 +20,11 @@
 
   --row-active: rgba(255, 255, 255, 0.85);
   --row-active-shadow: 0 0 0 0.5px var(--ring), 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --tile: rgba(0, 0, 0, 0.06);
+  --tile: rgba(0, 0, 0, 0.08);
   --tile-hover: rgba(0, 0, 0, 0.09);
   --tile-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.05), 0 0 0 0.5px rgba(10, 10, 10, 0.1);
 
-  --card: #ffffff;
+  --card: rgba(255, 255, 255, 0.92);
   --card-shadow: 0 0 0 0.5px var(--ring), 0 0 4px rgba(0, 0, 0, 0.05);
   --field: rgba(9, 11, 12, 0.05);
   --raised: #ffffff;
@@ -36,8 +37,8 @@
   --r-sm: 8.4px;
   --r-md: 11.2px;
   --r-lg: 16.8px;
-  --r-card: 14px;
-  --inset: 6px;
+  --r-card: 16px;
+  --inset: 0px;
 
   --sidebar-w: 256px;
   --strip-h: 42px;
@@ -52,11 +53,12 @@
 }
 
 [data-theme="dark"] {
-  --backdrop: rgba(22, 22, 22, 0.72);
+  --backdrop: rgba(24, 24, 24, 0.5);
   --text: #ededed;
   --text-2: #a1a1a1;
   --text-3: #6f6f6f;
   --icon: #a1a1a1;
+  --tool: rgba(255, 255, 255, 0.55);
   --hover: rgba(255, 255, 255, 0.06);
   --press: rgba(255, 255, 255, 0.1);
   --ring: rgba(255, 255, 255, 0.1);
@@ -68,7 +70,7 @@
   --tile-hover: rgba(255, 255, 255, 0.1);
   --tile-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
 
-  --card: #1b1b1b;
+  --card: rgba(27, 27, 27, 0.94);
   --card-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 0 4px rgba(0, 0, 0, 0.4);
   --field: rgba(255, 255, 255, 0.06);
   --raised: #242424;

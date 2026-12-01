@@ -1,16 +1,19 @@
 {
-  "style": "round-outlined-radius-2-stroke-2",
+  "style": "round-outlined-radius-3-stroke-2",
   "icons": {
-    "back": "IconChevronLeft",
-    "forward": "IconChevronRight",
+    "back": "IconChevronLeftMedium",
+    "forward": "IconChevronRightMedium",
     "reload": "IconArrowRotateClockwise",
-    "sidebar": "IconSidebarSimpleLeftWide",
-    "plus": "IconPlusMedium",
+    "sidebar": "IconSidebar",
+    "plus": "IconPlusLarge",
+    "plusSmall": "IconPlusMedium",
     "x": "IconCrossMedium",
     "minus": "IconMinusMedium",
     "chevron": "IconChevronRightMedium",
+    "chevronDown": "IconChevronDownMedium",
     "shield": "IconShieldCheck",
     "shieldOff": "IconShieldCrossed",
+    "key": "IconKey1",
     "link": "IconChainLink1",
     "split": "IconLayoutColumn",
     "volume": "IconVolumeFull",
@@ -26,6 +29,9 @@
     "sun": "IconSun",
     "moon": "IconMoon",
     "layout": "IconBrowserWindow",
-    "check": "IconCheckmark1Medium"
+    "tabs": "IconBrowserTabs",
+    "check": "IconCheckmark1Medium",
+    "bolt": "IconLightning",
+    "clock": "IconClock"
   }
 }

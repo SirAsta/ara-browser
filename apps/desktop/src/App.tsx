@@ -1,74 +1,17 @@
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { activeSpace, api, findTab, hostOf, native, searchPlaceholder, store, type UiNode, type UiTab } from "./api";
+import { activeSpace, api, findTab, hostOf, native, NEW_TAB_URL, searchPlaceholder, store, type UiNode, type UiTab } from "./api";
 import { endDrag, startDrag } from "./dnd";
 import { Favicon } from "./components/Favicon";
 import { Icon } from "./components/Icon";
 import { tabMenu } from "./components/menus";
 import { Favorites, Sidebar } from "./components/Sidebar";
 import { useTheme } from "./theme";
-import { Mark } from "./components/Mark";
-
-function ago(ms: number) {
-  const m = Math.round((Date.now() - ms) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.round(h / 24)}d ago`;
-}
-
-function NewTabPage() {
-  let input!: HTMLInputElement;
-  const recent = () => store.state.archive.slice(0, 6);
-  onMount(() => input?.focus());
-  return (
-    <div class="ntp">
-      <div class="ntp-inner">
-        <Mark class="ntp-logo" />
-        <label class="ntp-search">
-          <Icon name="search" />
-          <input
-            ref={input}
-            spellcheck={false}
-            autocomplete="off"
-            placeholder={searchPlaceholder()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && e.currentTarget.value.trim()) {
-                api.openInput(e.currentTarget.value, false);
-                e.currentTarget.value = "";
-              }
-            }}
-          />
-          <span class="kbd">⌘T</span>
-        </label>
-        <Show when={recent().length}>
-          <section class="ntp-section">
-            <h3>Jump back in</h3>
-            <div class="ntp-cards">
-              <For each={recent()}>
-                {(a) => (
-                  <button class="ntp-card" onClick={() => api.restoreArchived(a.index)} title={a.url}>
-                    <span class="meta">
-                      <Favicon url={a.url} src={a.favicon} />
-                      {ago(a.archived_ms)}
-                    </span>
-                    <span class="title">{a.title}</span>
-                    <span class="host">{hostOf(a.url)}</span>
-                  </button>
-                )}
-              </For>
-            </div>
-          </section>
-        </Show>
-      </div>
-    </div>
-  );
-}
+import { NewTab } from "./components/NewTab";
 
 function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
   const tab = () => findTab(store.state.active_tab);
-  const split = () => store.state.visible.length > 1;
+  const isNtp = () => !tab() || tab()!.url === NEW_TAB_URL;
   const url = () => tab()?.url ?? "";
   const parts = createMemo(() => {
     try {
@@ -80,7 +23,7 @@ function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
       return { host: url(), path: "" };
     }
   });
-  const [copied, setCopied] = createSignal(false);
+  const load = () => (store.load && store.load.tab === store.state.active_tab ? store.load : null);
 
   return (
     <div class={`toolbar ${props.needsTraffic ? "needs-traffic" : ""}`} data-tauri-drag-region="deep">
@@ -98,15 +41,24 @@ function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
       <button class="tool small" title="Reload (⌘R)" onClick={() => api.nav("reload")}>
         <Icon name="reload" />
       </button>
-      <button class="address" onClick={() => api.commandBar(!!tab())} title={url()}>
+      <button class="address" onClick={() => api.commandBar(!isNtp())} title={url()}>
         <Icon name="search" />
         <span class="bar" />
-        <Show when={tab()} fallback={<span class="placeholder">{searchPlaceholder()}</span>}>
+        <Show when={!isNtp()} fallback={<span class="placeholder">{searchPlaceholder()}</span>}>
           <span class="host">{parts().host}</span>
           <span class="path">{parts().path}</span>
         </Show>
       </button>
-      <Show when={store.shield.host}>
+      <Show when={load()}>
+        <span
+          class="load-time"
+          title={`Page loaded in ${load()!.total_ms} ms\nServer response ${load()!.ttfb_ms} ms · Content ready ${load()!.dcl_ms} ms · Fully loaded ${load()!.load_ms} ms`}
+        >
+          <Icon name="bolt" />
+          {load()!.total_ms < 1000 ? `${load()!.total_ms} ms` : `${(load()!.total_ms / 1000).toFixed(2)} s`}
+        </span>
+      </Show>
+      <Show when={store.shield.host && !isNtp()}>
         <button
           class={`tool ${store.shield.relaxed ? "" : "on"}`}
           title={
@@ -119,32 +71,6 @@ function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
           <Icon name={store.shield.relaxed ? "shieldOff" : "shield"} />
         </button>
       </Show>
-      <Show when={tab()}>
-        <button
-          class="tool"
-          title="Copy clean link (⇧⌘C)"
-          onClick={async () => {
-            const u = new URL(url());
-            for (const k of [...u.searchParams.keys()])
-              if (/^utm_|^(fbclid|gclid|mc_eid|igshid|yclid|msclkid)$/i.test(k)) u.searchParams.delete(k);
-            await navigator.clipboard.writeText(u.toString());
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1200);
-          }}
-        >
-          <Icon name={copied() ? "check" : "link"} />
-        </button>
-        <button
-          class={`tool ${split() ? "on" : ""}`}
-          title={split() ? "Close split (⌃⇧-)" : "Split view (⌃⇧=)"}
-          onClick={() => (split() ? api.unsplit(store.state.active_tab!) : api.commandBar(false))}
-        >
-          <Icon name="split" />
-        </button>
-      </Show>
-      <button class="tool" title="Little Window (⌥⌘N)" onClick={() => api.littleOpen()}>
-        <Icon name="little" />
-      </button>
     </div>
   );
 }
@@ -203,7 +129,7 @@ function Strip() {
               draggable={true}
               onDragStart={(e) => startDrag(e, { kind: "tab", id: t.id })}
               onDragEnd={endDrag}
-              onClick={() => api.activate(t.id)}
+              onMouseDown={(e) => e.button === 0 && api.activate(t.id)}
               onAuxClick={(e) => e.button === 1 && api.close(t.id)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -224,7 +150,7 @@ function Strip() {
             </div>
           )}
         </For>
-        <button class="tool" title="New Tab (⌘T)" onClick={() => api.commandBar(false)}>
+        <button class="tool" title="New Tab (⌘T)" onClick={() => api.newTab()}>
           <Icon name="plus" />
         </button>
       </div>
@@ -286,6 +212,10 @@ function NewSpace(props: { onClose: () => void }) {
 
 export default function App() {
   useTheme();
+  const showNtp = () => {
+    const t = findTab(store.state.active_tab);
+    return !t || t.url === NEW_TAB_URL;
+  };
   const settings = () => store.state.settings;
   const placement = () => settings().placement;
   const vertical = () => placement() === "Left" || placement() === "Right";
@@ -376,8 +306,8 @@ export default function App() {
         <div class="card">
           <Toolbar needsTraffic={needsTraffic()} collapsed={settings().autohide} />
           <div class="viewport" ref={viewport}>
-            <Show when={store.state.active_tab == null}>
-              <NewTabPage />
+            <Show when={showNtp()}>
+              <NewTab />
             </Show>
           </div>
         </div>

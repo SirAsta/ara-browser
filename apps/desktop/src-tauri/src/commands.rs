@@ -151,6 +151,19 @@ pub fn open_input(app: AppHandle<R>, text: String, replace: bool) {
 }
 
 #[tauri::command]
+pub fn new_tab(app: AppHandle<R>) {
+    actions::new_tab(&app);
+}
+
+#[tauri::command]
+pub fn thumbnails(
+    app: AppHandle<R>,
+    urls: Vec<String>,
+) -> std::collections::HashMap<String, String> {
+    actions::thumbnails(&app, &urls)
+}
+
+#[tauri::command]
 pub fn close_overlay(app: AppHandle<R>) {
     actions::set_overlay(&app, Overlay::None);
 }

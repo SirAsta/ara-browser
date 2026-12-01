@@ -257,6 +257,24 @@ impl Workspace {
         self.open_tab_in(self.active_space, url, zone, activate)
     }
 
+    /// Opens (or re-focuses an untouched) New Tab page in the active Space.
+    pub fn open_new_tab(&mut self) -> TabId {
+        let space = self.active_space;
+        let existing = self.space(space).and_then(|s| {
+            s.today
+                .iter()
+                .copied()
+                .find(|t| self.tab(*t).is_some_and(Tab::is_new_tab))
+        });
+        match existing {
+            Some(t) => {
+                self.activate(t);
+                t
+            }
+            None => self.open_tab_in(space, NEW_TAB_URL, Zone::Today, true),
+        }
+    }
+
     pub fn open_tab_in(&mut self, space: SpaceId, url: &str, zone: Zone, activate: bool) -> TabId {
         let space = if self.space(space).is_some() {
             space
@@ -456,7 +474,9 @@ impl Workspace {
             Some(Zone::Today) | None => {
                 self.detach_tab(id);
                 if let Some(t) = self.tabs.remove(&id) {
-                    self.push_archive(t);
+                    if !t.is_new_tab() {
+                        self.push_archive(t);
+                    }
                 }
             }
             Some(_) => {
@@ -479,6 +499,9 @@ impl Workspace {
     }
 
     fn push_archive(&mut self, mut tab: Tab) {
+        if tab.is_new_tab() {
+            return;
+        }
         tab.state = TabState::Sleeping;
         tab.audible = false;
         self.archive.insert(
@@ -771,7 +794,9 @@ impl Workspace {
         for id in &stale {
             self.detach_tab(*id);
             if let Some(t) = self.tabs.remove(id) {
-                self.push_archive(t);
+                if !t.is_new_tab() {
+                    self.push_archive(t);
+                }
             }
         }
         stale
@@ -783,7 +808,12 @@ impl Workspace {
         let visible = self.visible_tabs();
         self.tabs
             .values()
-            .filter(|t| t.state == TabState::Live && !t.audible && !visible.contains(&t.id))
+            .filter(|t| {
+                t.state == TabState::Live
+                    && !t.audible
+                    && !t.is_new_tab()
+                    && !visible.contains(&t.id)
+            })
             .filter(|t| now.saturating_sub(t.last_active_ms) >= self.settings.sleep_after_ms)
             .filter(|t| self.zone_of(t.id) == Some(Zone::Today))
             .map(|t| t.id)
