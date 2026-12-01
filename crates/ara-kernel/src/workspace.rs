@@ -71,6 +71,7 @@ impl Workspace {
     /// every id in use, there is at least one Space, and no list or active
     /// pointer refers to a tab that no longer exists.
     pub fn repair(&mut self) {
+        self.settings.migrate();
         let mut max = 0u64;
         for p in &self.profiles {
             max = max.max(p.id.0);

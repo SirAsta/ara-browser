@@ -395,3 +395,28 @@ fn repair_restores_counter_and_drops_dangling_ids() {
     assert!(!sp.today.contains(&TabId(9999)));
     assert_eq!(sp.active, None);
 }
+
+#[test]
+fn default_search_is_google() {
+    assert_eq!(
+        Settings::default().search_template,
+        "https://www.google.com/search?q={q}"
+    );
+}
+
+#[test]
+fn repair_moves_old_default_search_to_google() {
+    let mut w = ws();
+    w.settings.search_template = "https://duckduckgo.com/?q={q}".into();
+    w.repair();
+    assert_eq!(
+        w.settings.search_template,
+        "https://www.google.com/search?q={q}"
+    );
+    w.settings.search_template = "https://kagi.com/search?q={q}".into();
+    w.repair();
+    assert_eq!(
+        w.settings.search_template, "https://kagi.com/search?q={q}",
+        "a deliberate choice stays"
+    );
+}

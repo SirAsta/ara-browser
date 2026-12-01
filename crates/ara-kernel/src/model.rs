@@ -130,6 +130,20 @@ pub enum Theme {
     Dark,
 }
 
+/// Google, the engine most people expect. Users can pick another.
+pub const DEFAULT_SEARCH: &str = "https://www.google.com/search?q={q}";
+/// v0's original default, migrated to [`DEFAULT_SEARCH`] on load.
+const OLD_DEFAULT_SEARCH: &str = "https://duckduckgo.com/?q={q}";
+
+impl Settings {
+    /// Moves settings saved by older versions onto current defaults.
+    pub fn migrate(&mut self) {
+        if self.search_template == OLD_DEFAULT_SEARCH {
+            self.search_template = DEFAULT_SEARCH.into();
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -152,7 +166,7 @@ impl Default for Settings {
             theme: Theme::System,
             archive_after_ms: 12 * 60 * 60 * 1000,
             sleep_after_ms: 10 * 60 * 1000,
-            search_template: "https://duckduckgo.com/?q={q}".into(),
+            search_template: DEFAULT_SEARCH.into(),
             reduce_motion: false,
         }
     }

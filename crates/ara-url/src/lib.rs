@@ -185,7 +185,7 @@ pub fn search_url(engine_template: &str, q: &str) -> Url {
     let encoded: String = form_urlencoded::byte_serialize(q.as_bytes()).collect();
     let filled = engine_template.replace("{q}", &encoded);
     Url::parse(&filled).unwrap_or_else(|_| {
-        Url::parse(&format!("https://duckduckgo.com/?q={encoded}")).expect("static url")
+        Url::parse(&format!("https://www.google.com/search?q={encoded}")).expect("static url")
     })
 }
 
