@@ -73,6 +73,7 @@ pub fn navigate<R: Runtime>(app: &AppHandle<R>, label: &str, url: &str) {
             LogicalPosition::new(0.0, TOOLBAR_H),
             LogicalSize::new(size.width, (size.height - TOOLBAR_H).max(1.0)),
         ) {
+            crate::platform::style_page(&wv);
             let _ = wv.set_focus();
         }
     }

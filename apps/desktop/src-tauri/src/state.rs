@@ -42,6 +42,7 @@ pub struct App {
     pub dirty: bool,
     pub last_payload: String,
     pub little_seq: u32,
+    pub guard: crate::page::PageGuard,
 }
 
 pub type Shared = Mutex<App>;
@@ -71,6 +72,7 @@ impl App {
             dirty: false,
             last_payload: String::new(),
             little_seq: 0,
+            guard: Default::default(),
         }
     }
 

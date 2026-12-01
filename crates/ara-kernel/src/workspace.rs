@@ -8,6 +8,7 @@ use crate::tree;
 /// All browser state that is not page content. Pure data plus operations;
 /// the shell maps it onto webviews.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Workspace {
     pub profiles: Vec<Profile>,
     pub spaces: Vec<Space>,
@@ -20,6 +21,12 @@ pub struct Workspace {
     next_id: u64,
     #[serde(skip)]
     now_ms: u64,
+}
+
+impl Default for Workspace {
+    fn default() -> Self {
+        Workspace::new_default()
+    }
 }
 
 const SPACE_ACCENTS: &[&str] = &[
@@ -58,6 +65,59 @@ impl Workspace {
         let id = self.next_id;
         self.next_id += 1;
         id
+    }
+
+    /// Restores invariants after loading saved state: the id counter is past
+    /// every id in use, there is at least one Space, and no list or active
+    /// pointer refers to a tab that no longer exists.
+    pub fn repair(&mut self) {
+        let mut max = 0u64;
+        for p in &self.profiles {
+            max = max.max(p.id.0);
+        }
+        for s in &self.spaces {
+            max = max.max(s.id.0);
+            let mut folders = vec![];
+            collect_folder_ids(&s.pinned, &mut folders);
+            max = folders.into_iter().fold(max, u64::max);
+        }
+        for t in self.tabs.keys() {
+            max = max.max(t.0);
+        }
+        for sp in &self.splits {
+            max = max.max(sp.id.0);
+        }
+        self.next_id = self.next_id.max(max + 1);
+
+        if self.profiles.is_empty() {
+            self.add_profile("Personal");
+        }
+        if self.spaces.is_empty() {
+            let p = self.profiles[0].id;
+            let s = self.add_space("Personal", p);
+            self.active_space = s;
+        }
+        let first_profile = self.profiles[0].id;
+        let profiles: Vec<ProfileId> = self.profiles.iter().map(|p| p.id).collect();
+        let tabs: std::collections::BTreeSet<TabId> = self.tabs.keys().copied().collect();
+        for s in &mut self.spaces {
+            if !profiles.contains(&s.profile) {
+                s.profile = first_profile;
+            }
+            s.today.retain(|t| tabs.contains(t));
+            s.favorites.retain(|t| tabs.contains(t));
+            prune_tree(&mut s.pinned, &tabs);
+            if s.active.is_some_and(|a| !tabs.contains(&a)) {
+                s.active = None;
+            }
+        }
+        if self.space(self.active_space).is_none() {
+            self.active_space = self.spaces[0].id;
+        }
+        for sp in &mut self.splits {
+            sp.panes.retain(|t| tabs.contains(t));
+        }
+        self.splits.retain(|s| s.panes.len() >= 2);
     }
 
     // ----- lookups -------------------------------------------------------
@@ -480,9 +540,15 @@ impl Workspace {
         let next = if was_active { self.neighbour(id) } else { None };
         self.unsplit_pane(id);
         self.detach_tab(id);
+        let profile_changes =
+            self.space(old).map(|s| s.profile) != self.space(space).map(|s| s.profile);
         if let Some(t) = self.tabs.get_mut(&id) {
             t.space = space;
             t.home_url = None;
+            // A webview is bound to its Profile's data store; a new Profile needs a fresh one.
+            if profile_changes {
+                t.state = TabState::Sleeping;
+            }
         }
         if was_active {
             if let Some(s) = self.space_mut(old) {
@@ -726,5 +792,23 @@ impl Workspace {
     /// Tabs that should currently have a webview on screen.
     pub fn on_screen(&self) -> Vec<TabId> {
         self.visible_tabs()
+    }
+}
+
+fn collect_folder_ids(nodes: &[PinnedNode], out: &mut Vec<u64>) {
+    for n in nodes {
+        if let PinnedNode::Folder { id, children, .. } = n {
+            out.push(id.0);
+            collect_folder_ids(children, out);
+        }
+    }
+}
+
+fn prune_tree(nodes: &mut Vec<PinnedNode>, tabs: &std::collections::BTreeSet<TabId>) {
+    nodes.retain(|n| !matches!(n, PinnedNode::Tab(t) if !tabs.contains(t)));
+    for n in nodes.iter_mut() {
+        if let PinnedNode::Folder { children, .. } = n {
+            prune_tree(children, tabs);
+        }
     }
 }

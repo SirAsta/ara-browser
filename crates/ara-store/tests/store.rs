@@ -68,3 +68,14 @@ fn generic_values_round_trip() {
     assert_eq!(v, vec!["a.com"]);
     assert!(s.get::<Vec<String>>("nope").is_none());
 }
+
+#[test]
+fn unparseable_workspace_is_kept_aside_not_lost() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = Store::open(&dir.path().join("x.db")).unwrap();
+    s.put_raw("workspace", "{not json").unwrap();
+    assert!(s.load_workspace().is_none());
+    let kept = s.keys_with_prefix("workspace.corrupt-");
+    assert_eq!(kept.len(), 1);
+    assert_eq!(s.get_raw(&kept[0]).as_deref(), Some("{not json"));
+}

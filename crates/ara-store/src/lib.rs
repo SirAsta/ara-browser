@@ -114,7 +114,35 @@ impl Store {
         self.put("workspace", w)
     }
 
+    /// Loads the saved workspace. A value that no longer parses is copied to
+    /// `workspace.corrupt-<unix-ts>` first, so a fallback never destroys it.
     pub fn load_workspace(&self) -> Option<Workspace> {
-        self.get("workspace")
+        let raw = self.get_raw("workspace")?;
+        match serde_json::from_str::<Workspace>(&raw) {
+            Ok(mut w) => {
+                w.repair();
+                Some(w)
+            }
+            Err(_) => {
+                let ts = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_millis())
+                    .unwrap_or(0);
+                let _ = self.put_raw(&format!("workspace.corrupt-{ts}"), &raw);
+                None
+            }
+        }
+    }
+
+    pub fn keys_with_prefix(&self, prefix: &str) -> Vec<String> {
+        let Ok(mut stmt) = self
+            .conn
+            .prepare("SELECT k FROM state WHERE substr(k, 1, length(?1)) = ?1 ORDER BY k")
+        else {
+            return vec![];
+        };
+        stmt.query_map(params![prefix], |r| r.get::<_, String>(0))
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default()
     }
 }

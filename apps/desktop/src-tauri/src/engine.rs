@@ -97,20 +97,32 @@ pub fn page_builder<R: Runtime>(
             }
             true
         })
-        .on_new_window(move |u, _features| {
-            let app = win_app.clone();
-            let label = win_label.clone();
-            let url = u.to_string();
-            let _ = win_app.run_on_main_thread(move || {
-                actions::page_message(
-                    &app,
-                    &label,
-                    page::PageMessage::Open {
-                        url,
-                        background: false,
-                    },
-                )
-            });
+        .on_new_window(move |u, features| {
+            if !matches!(u.scheme(), "http" | "https" | "about") {
+                return NewWindowResponse::Deny;
+            }
+            // Sized window.open() calls are sign-in/payment popups that talk back to
+            // their opener, so they get a real popup window sharing the opener's session.
+            if features.size().is_some() {
+                if let Some(window) = open_popup(&win_app, u.clone(), features) {
+                    return NewWindowResponse::Create { window };
+                }
+            }
+            if matches!(u.scheme(), "http" | "https") {
+                let app = win_app.clone();
+                let label = win_label.clone();
+                let url = u.to_string();
+                let _ = win_app.run_on_main_thread(move || {
+                    actions::page_message(
+                        &app,
+                        &label,
+                        page::PageMessage::Open {
+                            url,
+                            background: false,
+                        },
+                    )
+                });
+            }
             NewWindowResponse::Deny
         })
         .on_document_title_changed(|wv, title| {
@@ -140,6 +152,31 @@ pub fn page_builder<R: Runtime>(
         }
     }
     Ok(b)
+}
+
+fn open_popup<R: Runtime>(
+    app: &AppHandle<R>,
+    url: url::Url,
+    features: tauri::webview::NewWindowFeatures,
+) -> Option<tauri::WebviewWindow<R>> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+    let label = format!("popup-{}", SEQ.fetch_add(1, Ordering::Relaxed));
+    let title = url.host_str().unwrap_or("Ara").to_string();
+    let w = tauri::WebviewWindowBuilder::new(
+        app,
+        label,
+        WebviewUrl::External("about:blank".parse().ok()?),
+    )
+    .window_features(features)
+    .title(title)
+    .on_document_title_changed(|wv, t| {
+        let _ = wv.set_title(&t);
+    })
+    .build()
+    .ok()?;
+    crate::platform::style_page(w.as_ref());
+    Some(w)
 }
 
 impl<R: Runtime> Engine for TauriEngine<R> {

@@ -27,6 +27,15 @@ const PROBE: &str = "window.__ad = 'pending'; window.__ok = 'pending';\
 fetch('https://securepubads.g.doubleclick.net/tag/js/gpt.js', { mode: 'no-cors' }).then(() => window.__ad = 'loaded', () => window.__ad = 'blocked');\
 fetch('https://example.com/?probe=1', { mode: 'no-cors' }).then(() => window.__ok = 'loaded', () => window.__ok = 'blocked');";
 
+fn active<R: Runtime>(a: &AppHandle<R>) -> ara_kernel::TabId {
+    shared(a)
+        .lock()
+        .unwrap()
+        .ws
+        .active_tab()
+        .expect("an active tab")
+}
+
 fn check(name: &str, ok: bool, detail: impl std::fmt::Display) -> bool {
     eprintln!(
         "SELFTEST {} {name}: {detail}",
@@ -137,6 +146,44 @@ pub fn spawn<R: Runtime>(app: AppHandle<R>) {
         );
         on_main(&app, |a| crate::menu::run_action(a, "unsplit"));
 
+        let pinned_host = {
+            on_main(&app, |a| {
+                actions::with(a, |s| {
+                    let t = s.ws.active_tab().unwrap();
+                    let _ = s.ws.pin(t, None);
+                })
+            });
+            on_main(&app, |a| {
+                let t = active(a);
+                if let Some(wv) = a.get_webview(&engine::tab_label(t)) {
+                    let _ = wv.navigate("https://www.iana.org/domains/reserved".parse().unwrap());
+                }
+            });
+            wait(5000);
+            let (tx, rx) = std::sync::mpsc::channel::<String>();
+            on_main(&app, move |a| {
+                let t = active(a);
+                if let Some(wv) = a.get_webview(&engine::tab_label(t)) {
+                    let _ = wv.eval_with_callback("String(window.__araPinnedHost)", move |r| {
+                        let _ = tx.send(r);
+                    });
+                }
+            });
+            let r = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+            on_main(&app, |a| {
+                actions::with(a, |s| {
+                    let t = s.ws.active_tab().unwrap();
+                    let _ = s.ws.unpin(t);
+                })
+            });
+            r
+        };
+        ok &= check(
+            "pinning a live tab survives navigation",
+            pinned_host.contains("iana.org"),
+            &pinned_host,
+        );
+
         on_main(&app, |a| actions::open_command_bar(a, false));
         wait(1500);
         let overlay = on_main(&app, |a| a.get_webview(engine::OVERLAY).is_some());
@@ -189,6 +236,27 @@ pub fn spawn<R: Runtime>(app: AppHandle<R>) {
         wait(2500);
         let little = on_main(&app, |a| a.get_webview("little-1-page").is_some());
         ok &= check("Little Window opens with a page", little, little);
+        on_main(&app, |a| {
+            if let Some(wv) = a.get_webview("little-1-page") {
+                let _ = wv.eval(PROBE);
+            }
+        });
+        wait(3000);
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        on_main(&app, move |a| {
+            if let Some(wv) = a.get_webview("little-1-page") {
+                let _ =
+                    wv.eval_with_callback("JSON.stringify([window.__ad, window.__ok])", move |r| {
+                        let _ = tx.send(r);
+                    });
+            }
+        });
+        let probe = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+        ok &= check(
+            "Little Window pages are shielded",
+            probe.replace('\\', "").contains(r#""blocked","loaded""#),
+            &probe,
+        );
 
         on_main(&app, |a| {
             let st = shared(a);

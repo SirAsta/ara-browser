@@ -23,7 +23,7 @@ pub const INIT_SCRIPT: &str = r#"
     return href;
   };
   document.addEventListener('click', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !e.isTrusted) return;
     const href = linkOf(e);
     if (!href) return;
     if (e.shiftKey && !e.metaKey && !e.ctrlKey) {
@@ -49,7 +49,7 @@ pub const INIT_SCRIPT: &str = r#"
     }
   }, true);
   document.addEventListener('auxclick', (e) => {
-    if (e.button !== 1) return;
+    if (e.button !== 1 || !e.isTrusted) return;
     const href = linkOf(e);
     if (!href) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -103,6 +103,41 @@ pub enum PageMessage {
     ClosePeek,
     /// The element zapper picked a CSS selector to hide on this site.
     Zap(String),
+}
+
+/// Most link opens/peeks a single webview may request per window.
+pub const OPEN_BURST: usize = 3;
+pub const OPEN_WINDOW_MS: u64 = 2000;
+
+/// Decides which page messages to act on. Pages are untrusted: a zap is only
+/// honoured while Ara's own picker runs in that page, and opens are
+/// rate-limited so a page can't spawn webviews in a loop.
+#[derive(Default)]
+pub struct PageGuard {
+    zapping: std::collections::HashSet<String>,
+    opens: std::collections::HashMap<String, Vec<u64>>,
+}
+
+impl PageGuard {
+    pub fn start_zap(&mut self, label: &str) {
+        self.zapping.insert(label.to_string());
+    }
+
+    pub fn accept(&mut self, label: &str, msg: &PageMessage, now_ms: u64) -> bool {
+        match msg {
+            PageMessage::ClosePeek => true,
+            PageMessage::Zap(_) => self.zapping.remove(label),
+            PageMessage::Peek(_) | PageMessage::Open { .. } => {
+                let recent = self.opens.entry(label.to_string()).or_default();
+                recent.retain(|t| now_ms.saturating_sub(*t) < OPEN_WINDOW_MS);
+                if recent.len() >= OPEN_BURST {
+                    return false;
+                }
+                recent.push(now_ms);
+                true
+            }
+        }
+    }
 }
 
 /// Decodes an `ara://` navigation sent by [`INIT_SCRIPT`]. Only http(s)
@@ -160,7 +195,7 @@ pub const ZAP_SCRIPT: &str = r#"
   let cur = null;
   const move = (e) => { cur = e.target; const r = cur.getBoundingClientRect(); Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); };
   const done = () => { window.__araZapping = false; box.remove(); document.removeEventListener('mousemove', move, true); document.removeEventListener('click', click, true); document.removeEventListener('keydown', key, true); };
-  const click = (e) => { e.preventDefault(); e.stopImmediatePropagation(); const s = cur ? sel(cur) : ''; if (cur) cur.style.setProperty('display', 'none', 'important'); done(); if (s) window.top.location.href = 'ara://zap?' + new URLSearchParams({ s }); };
+  const click = (e) => { if (!e.isTrusted) return; e.preventDefault(); e.stopImmediatePropagation(); const s = cur ? sel(cur) : ''; if (cur) cur.style.setProperty('display', 'none', 'important'); done(); if (s) window.top.location.href = 'ara://zap?' + new URLSearchParams({ s }); };
   const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); done(); } };
   document.addEventListener('mousemove', move, true);
   document.addEventListener('click', click, true);
@@ -208,6 +243,36 @@ mod tests {
                 background: true
             })
         );
+    }
+
+    #[test]
+    fn guard_accepts_zap_only_during_a_zap_session() {
+        let mut g = PageGuard::default();
+        let zap = PageMessage::Zap("#ad".into());
+        assert!(!g.accept("tab-1", &zap, 0), "unsolicited zap is rejected");
+        g.start_zap("tab-1");
+        assert!(!g.accept("tab-2", &zap, 0), "only the page being zapped");
+        assert!(g.accept("tab-1", &zap, 0));
+        assert!(!g.accept("tab-1", &zap, 10), "one zap per session");
+    }
+
+    #[test]
+    fn guard_rate_limits_opens_per_webview() {
+        let mut g = PageGuard::default();
+        let open = PageMessage::Open {
+            url: "https://a.com/".into(),
+            background: false,
+        };
+        let allowed = (0..10)
+            .filter(|i| g.accept("tab-1", &open, *i * 10))
+            .count();
+        assert_eq!(allowed, OPEN_BURST);
+        assert!(g.accept("tab-2", &open, 100), "limits are per webview");
+        assert!(
+            g.accept("tab-1", &open, 10 + OPEN_WINDOW_MS),
+            "window slides"
+        );
+        assert!(g.accept("tab-1", &PageMessage::ClosePeek, 0));
     }
 
     #[test]

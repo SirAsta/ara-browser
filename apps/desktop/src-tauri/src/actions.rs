@@ -416,6 +416,11 @@ pub fn toggle_relax<R: Runtime>(app: &AppHandle<R>) {
 
 pub fn start_zap<R: Runtime>(app: &AppHandle<R>) {
     if let Some(t) = active_tab(app) {
+        shared(app)
+            .lock()
+            .unwrap()
+            .guard
+            .start_zap(&engine::tab_label(t));
         TauriEngine { app: app.clone() }.eval(t, page::ZAP_SCRIPT);
     }
 }
@@ -434,6 +439,14 @@ fn source_tab(label: &str) -> Option<TabId> {
 }
 
 pub fn page_message<R: Runtime>(app: &AppHandle<R>, label: &str, msg: PageMessage) {
+    let accepted = shared(app)
+        .lock()
+        .unwrap()
+        .guard
+        .accept(label, &msg, crate::state::now_ms());
+    if !accepted {
+        return;
+    }
     match msg {
         PageMessage::Peek(url) => set_overlay(app, Overlay::Peek { url }),
         PageMessage::ClosePeek => set_overlay(app, Overlay::None),
@@ -514,8 +527,21 @@ pub fn poll<R: Runtime>(app: &AppHandle<R>, tab: TabId) {
     let Some(wv) = app.get_webview(&engine::tab_label(tab)) else {
         return;
     };
+    // The init script baked in at creation goes stale once a live tab is
+    // (un)pinned, so every poll re-asserts the pinned host for the current document.
+    let home = shared(app)
+        .lock()
+        .unwrap()
+        .ws
+        .tab(tab)
+        .and_then(|x| x.home_url.clone());
+    let script = format!(
+        "{}\n{}",
+        page::pinned_host_script(home.as_deref()),
+        page::POLL_SCRIPT
+    );
     let app2 = app.clone();
-    let _ = wv.eval_with_callback(page::POLL_SCRIPT, move |raw| {
+    let _ = wv.eval_with_callback(script, move |raw| {
         let Some(f) = page::parse_facts(&raw) else {
             return;
         };

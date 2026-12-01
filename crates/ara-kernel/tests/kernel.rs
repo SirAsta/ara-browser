@@ -344,3 +344,54 @@ fn workspace_roundtrips_through_json() {
     let next = back.clone().open_tab("https://b.com/", Zone::Today, false);
     assert!(w.tab(next).is_none(), "ids keep increasing after reload");
 }
+
+#[test]
+fn moving_tab_across_profiles_unloads_it() {
+    let mut w = ws();
+    let t = w.open_tab("https://a.com/", Zone::Today, true);
+    let shared = w.add_space("Reading", w.profiles[0].id);
+    w.move_tab_to_space(t, shared);
+    assert_eq!(
+        w.tab(t).unwrap().state,
+        TabState::Live,
+        "same profile keeps the page"
+    );
+    let p = w.add_profile("Work");
+    let work = w.add_space("Work", p);
+    w.move_tab_to_space(t, work);
+    assert_eq!(
+        w.tab(t).unwrap().state,
+        TabState::Sleeping,
+        "new profile needs a new webview"
+    );
+}
+
+#[test]
+fn workspace_json_missing_fields_still_loads() {
+    let w = ws();
+    let mut v: serde_json::Value = serde_json::to_value(&w).unwrap();
+    v.as_object_mut().unwrap().remove("splits");
+    v.as_object_mut().unwrap().remove("archive");
+    let back: Workspace = serde_json::from_value(v).unwrap();
+    assert_eq!(back.spaces.len(), 1);
+}
+
+#[test]
+fn repair_restores_counter_and_drops_dangling_ids() {
+    let mut w = ws();
+    let a = w.open_tab("https://a.com/", Zone::Today, true);
+    let mut v: serde_json::Value = serde_json::to_value(&w).unwrap();
+    v.as_object_mut().unwrap().remove("next_id");
+    v["spaces"][0]["today"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!(9999));
+    v["spaces"][0]["active"] = serde_json::json!(8888);
+    let mut back: Workspace = serde_json::from_value(v).unwrap();
+    back.repair();
+    let b = back.open_tab("https://b.com/", Zone::Today, false);
+    assert_ne!(a, b, "ids never collide after load");
+    let sp = back.space(back.active_space).unwrap();
+    assert!(!sp.today.contains(&TabId(9999)));
+    assert_eq!(sp.active, None);
+}
