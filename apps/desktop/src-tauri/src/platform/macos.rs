@@ -15,7 +15,7 @@ use tauri::{AppHandle, Manager, Runtime, Webview};
 use crate::actions::shared;
 
 /// Corner radius of the content card, matching the window's own corners.
-pub const CARD_RADIUS: f64 = 16.0;
+pub const CARD_RADIUS: f64 = 12.0;
 /// kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner: the bottom corners (WKWebView's layer is flipped). The
 /// page sits under the toolbar, so only its bottom meets the window edge.
 const BOTTOM_CORNERS: usize = 4 | 8;
@@ -449,6 +449,23 @@ pub fn place_traffic_lights<R: Runtime>(window: &tauri::Window<R>, left: f64, ce
                 continue;
             }
             let _: () = msg_send![b, setFrameOrigin: NSPoint::new(left + i as f64 * spacing, y)];
+        }
+    });
+}
+
+/// Shows or hides the close/minimize/zoom buttons (they hide with the sidebar).
+pub fn set_traffic_lights_visible<R: Runtime>(window: &tauri::Window<R>, visible: bool) {
+    let Ok(ns_window) = window.ns_window() else {
+        return;
+    };
+    let ns_window = ns_window as usize;
+    let _ = window.run_on_main_thread(move || unsafe {
+        let win = ns_window as *mut AnyObject;
+        for i in 0..3usize {
+            let b: *mut AnyObject = msg_send![win, standardWindowButton: i];
+            if !b.is_null() {
+                let _: () = msg_send![b, setHidden: !visible];
+            }
         }
     });
 }

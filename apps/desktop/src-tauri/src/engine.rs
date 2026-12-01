@@ -70,6 +70,11 @@ impl<R: Runtime> TauriEngine<R> {
     }
 }
 
+fn user_agent() -> &'static str {
+    static UA: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    UA.get_or_init(|| page::safari_user_agent(page::installed_safari_version().as_deref()))
+}
+
 /// Applies Ara's isolation and page hooks to a page webview builder.
 pub fn page_builder<R: Runtime>(
     app: &AppHandle<R>,
@@ -84,6 +89,7 @@ pub fn page_builder<R: Runtime>(
     let win_app = app.clone();
     let win_label = label.clone();
     let mut b = WebviewBuilder::new(label, WebviewUrl::External(parsed))
+        .user_agent(user_agent())
         .initialization_script_for_all_frames(page::INIT_SCRIPT)
         .initialization_script(init)
         .on_navigation(move |u| {

@@ -29,8 +29,14 @@ impl Default for Workspace {
     }
 }
 
+/// Space colors, cool and calm first. The first is the default.
 const SPACE_ACCENTS: &[&str] = &[
-    "#E8B04B", "#6FA8DC", "#8BC48A", "#D58AC0", "#E07A5F", "#7C83DB",
+    DEFAULT_ACCENT,
+    "#8B7CF6",
+    "#3FB28C",
+    "#E879A9",
+    "#56B6C2",
+    "#7C83DB",
 ];
 
 impl Workspace {
@@ -72,6 +78,12 @@ impl Workspace {
     /// pointer refers to a tab that no longer exists.
     pub fn repair(&mut self) {
         self.settings.migrate();
+        for s in &mut self.spaces {
+            // v0 defaulted to amber; users found it too orange.
+            if s.accent.eq_ignore_ascii_case("#E8B04B") {
+                s.accent = DEFAULT_ACCENT.into();
+            }
+        }
         let mut max = 0u64;
         for p in &self.profiles {
             max = max.max(p.id.0);
@@ -255,6 +267,44 @@ impl Workspace {
     /// Opens a tab in the active Space.
     pub fn open_tab(&mut self, url: &str, zone: Zone, activate: bool) -> TabId {
         self.open_tab_in(self.active_space, url, zone, activate)
+    }
+
+    /// Reserves a tab id ahead of time, so a page can be pre-loaded under the
+    /// id its tab will have once the user commits to it.
+    pub fn reserve_tab_id(&mut self) -> TabId {
+        TabId(self.next())
+    }
+
+    /// Opens a Today tab under a reserved id and activates it. If the active
+    /// tab is a New Tab page, the new tab takes its place.
+    pub fn open_reserved(&mut self, id: TabId, url: &str) -> TabId {
+        let space = self.active_space;
+        let ntp = self
+            .active_tab()
+            .filter(|t| self.tab(*t).is_some_and(Tab::is_new_tab));
+        let index = ntp.and_then(|n| self.space(space)?.today.iter().position(|t| *t == n));
+        if let Some(n) = ntp {
+            self.detach_tab(n);
+            self.tabs.remove(&n);
+        }
+        self.tabs.insert(
+            id,
+            Tab {
+                id,
+                space,
+                url: url.into(),
+                title: String::new(),
+                custom_title: None,
+                home_url: None,
+                favicon: None,
+                last_active_ms: self.now_ms,
+                state: TabState::Live,
+                audible: false,
+            },
+        );
+        self.insert_into_zone(space, id, Zone::Today, index.unwrap_or(usize::MAX));
+        self.activate(id);
+        id
     }
 
     /// Opens (or re-focuses an untouched) New Tab page in the active Space.

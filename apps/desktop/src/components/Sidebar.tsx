@@ -34,6 +34,7 @@ export function TabRow(props: {
   index: number;
 }) {
   const [editing, setEditing] = createSignal(false);
+  let hoverTimer: number | undefined;
   const active = () => store.state.active_tab === props.tab.id;
   const key = () => `tab-${props.tab.id}`;
   const drifted = () => props.tab.home_url != null && props.tab.home_url !== props.tab.url;
@@ -55,6 +56,11 @@ export function TabRow(props: {
         dropInto(zone(), props.index + (after ? 1 : 0));
       }}
       onMouseDown={(e) => e.button === 0 && !editing() && api.activate(props.tab.id)}
+      onMouseEnter={() => {
+        if (!props.tab.sleeping) return;
+        hoverTimer = window.setTimeout(() => api.warm(props.tab.id), 90);
+      }}
+      onMouseLeave={() => clearTimeout(hoverTimer)}
       onDblClick={() => props.zone !== "today" && setEditing(true)}
       onAuxClick={(e) => e.button === 1 && api.close(props.tab.id)}
       onContextMenu={(e) => {
@@ -186,6 +192,7 @@ export function Favorites(props: { compact?: boolean }) {
               dropInto({ zone: "favorites" }, i() + 1);
             }}
             onMouseDown={(e) => e.button === 0 && api.activate(t.id)}
+            onMouseEnter={() => t.sleeping && api.warm(t.id)}
             onContextMenu={(e) => {
               e.preventDefault();
               tabMenu(t, "favorites", () => {});
@@ -282,11 +289,7 @@ export function Sidebar(props: { onNewSpace: () => void }) {
 
   return (
     <aside class="sidebar" onWheel={onWheel}>
-      <div class="side-head" data-tauri-drag-region="deep">
-        <button class="tool" title="Hide sidebar (⌘S)" onClick={() => api.settings({ autohide: true })}>
-          <Icon name="sidebar" />
-        </button>
-      </div>
+      <div class="side-head" data-tauri-drag-region="deep" />
       <div class="side-scroll">
         <Favorites />
         <div class="group">

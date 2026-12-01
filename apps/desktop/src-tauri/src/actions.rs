@@ -114,6 +114,30 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
                 s.live.insert(*t);
             }
         }
+        // Pages for tabs the pointer is resting on load hidden, so a click shows them at once.
+        let warm: Vec<TabId> = s.warm.drain().collect();
+        for t in warm {
+            if s.live.contains(&t) || visible.contains(&t) {
+                continue;
+            }
+            if let (Some(tab), Some(profile)) =
+                (s.ws.tab(t).cloned(), s.ws.profile_of_tab(t).cloned())
+            {
+                if tab.is_new_tab() {
+                    continue;
+                }
+                let init = page::pinned_host_script(tab.home_url.as_deref());
+                s.pinned_hosts.insert(t, tab.home_url.clone());
+                ops.push(Op::Create {
+                    tab: t,
+                    url: tab.url,
+                    profile,
+                    init,
+                    rect: s.viewport,
+                });
+                s.live.insert(t);
+            }
+        }
         let hidden: Vec<TabId> = s
             .live
             .iter()
@@ -190,6 +214,26 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&p) {
             let _ = app.emit("ara-state", v);
         }
+    }
+}
+
+/// Moves on-screen pages to the current viewport without rebuilding any
+/// state. Cheap enough to run every animation frame.
+pub fn relayout<R: Runtime>(app: &AppHandle<R>) {
+    let placed: Vec<(TabId, Rect)> = {
+        let st = shared(app);
+        let s = st.lock().unwrap();
+        let visible: Vec<TabId> =
+            s.ws.on_screen()
+                .into_iter()
+                .filter(|t| s.live.contains(t))
+                .collect();
+        let rects = split_rects(s.viewport, visible.len());
+        visible.into_iter().zip(rects).collect()
+    };
+    let engine = TauriEngine { app: app.clone() };
+    for (t, r) in placed {
+        engine.set_bounds(t, r);
     }
 }
 
@@ -330,6 +374,22 @@ pub fn resolve_input(text: &str, search_template: &str) -> Option<String> {
 /// Opens `url` in a new Today tab (or the current tab when `replace`),
 /// honouring Air Traffic Control rules.
 pub fn open_url<R: Runtime>(app: &AppHandle<R>, url: &str, replace: bool, background: bool) {
+    let (on_new_tab, routed) = {
+        let st = shared(app);
+        let s = st.lock().unwrap();
+        let ntp =
+            s.ws.active_tab()
+                .and_then(|t| s.ws.tab(t))
+                .is_none_or(|t| t.is_new_tab());
+        let routed = url::Url::parse(url)
+            .ok()
+            .is_some_and(|u| s.router.route(&u).is_some());
+        (ntp, routed)
+    };
+    if !background && !routed && (!replace || on_new_tab) && adopt_prerender(app, url) {
+        return;
+    }
+    cancel_prerender(app);
     let mut navigate: Option<(TabId, String)> = None;
     let mut little: Option<String> = None;
     with(app, |s| {
@@ -370,6 +430,127 @@ pub fn open_url<R: Runtime>(app: &AppHandle<R>, url: &str, replace: bool, backgr
     focus_active(app);
     if let Some(u) = little {
         crate::little::open(app, Some(u));
+    }
+}
+
+/// Starts loading `input`'s destination in a hidden page under a reserved
+/// tab id. Replaces any earlier pre-load.
+pub fn prerender<R: Runtime>(app: &AppHandle<R>, input: &str) {
+    let template = shared(app)
+        .lock()
+        .unwrap()
+        .ws
+        .settings
+        .search_template
+        .clone();
+    let Some(url) = resolve_input(input, &template).filter(|u| u.starts_with("http")) else {
+        return;
+    };
+    let (old, id, profile, rect) = {
+        let st = shared(app);
+        let mut s = st.lock().unwrap();
+        if s.prerender.as_ref().is_some_and(|p| p.url == url) {
+            return;
+        }
+        let Some(profile) =
+            s.ws.space(s.ws.active_space)
+                .and_then(|sp| s.ws.profile(sp.profile))
+                .cloned()
+        else {
+            return;
+        };
+        let old = s.prerender.take().map(|p| p.tab);
+        let id = s.ws.reserve_tab_id();
+        s.prerender = Some(crate::state::Prerender {
+            tab: id,
+            url: url.clone(),
+            finished: false,
+        });
+        (old, id, profile, s.viewport)
+    };
+    let engine = TauriEngine { app: app.clone() };
+    if let Some(o) = old {
+        engine.destroy(o);
+    }
+    if engine.create(id, &url, &profile, "", rect).is_ok() {
+        // Created and hidden in the same run-loop turn, so it never flashes.
+        engine.hide(id);
+    }
+}
+
+pub fn cancel_prerender<R: Runtime>(app: &AppHandle<R>) {
+    let old = shared(app).lock().unwrap().prerender.take();
+    if let Some(p) = old {
+        TauriEngine { app: app.clone() }.destroy(p.tab);
+    }
+}
+
+/// If a pre-loaded page matches `url`, turns it into the active tab and
+/// returns true.
+fn adopt_prerender<R: Runtime>(app: &AppHandle<R>, url: &str) -> bool {
+    let enter = Instant::now();
+    let adopted = {
+        let st = shared(app);
+        let mut s = st.lock().unwrap();
+        match s.prerender.take() {
+            Some(p) if p.url == url => {
+                s.tick();
+                s.overlay = Overlay::None;
+                let id = s.ws.open_reserved(p.tab, url);
+                s.live.insert(id);
+                s.pinned_hosts.insert(id, None);
+                if p.finished {
+                    s.loads.insert(
+                        id,
+                        crate::state::LoadTiming {
+                            tab: id.0,
+                            ..Default::default()
+                        },
+                    );
+                    s.nav_start.remove(&id);
+                } else {
+                    s.nav_start.insert(id, enter);
+                }
+                Some((id, p.finished))
+            }
+            other => {
+                s.prerender = other;
+                None
+            }
+        }
+    };
+    let Some((id, finished)) = adopted else {
+        return false;
+    };
+    refresh(app);
+    if finished {
+        let ms = enter.elapsed().as_millis() as u64;
+        if let Some(l) = shared(app).lock().unwrap().loads.get_mut(&id) {
+            l.total_ms = ms;
+        }
+        refresh(app);
+    }
+    poll(app, id);
+    focus_active(app);
+    true
+}
+
+/// Loads a sleeping tab's page in the background (pointer is resting on it).
+pub fn warm<R: Runtime>(app: &AppHandle<R>, tab: TabId) {
+    let go = {
+        let st = shared(app);
+        let mut s = st.lock().unwrap();
+        let sleeping = s.ws.tab(tab).is_some_and(|t| !t.is_new_tab()) && !s.live.contains(&tab);
+        if sleeping {
+            if let Some(t) = s.ws.tabs.get_mut(&tab) {
+                t.state = ara_kernel::TabState::Live;
+            }
+            s.warm.insert(tab);
+        }
+        sleeping
+    };
+    if go {
+        refresh(app);
     }
 }
 
@@ -420,6 +601,9 @@ pub fn clean_active_url<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
 
 pub fn set_overlay<R: Runtime>(app: &AppHandle<R>, overlay: Overlay) {
     let closing = overlay == Overlay::None;
+    if closing {
+        cancel_prerender(app);
+    }
     {
         let st = shared(app);
         st.lock().unwrap().overlay = overlay;
@@ -587,6 +771,15 @@ pub fn page_started<R: Runtime>(app: &AppHandle<R>, label: &str, url: &str) {
 
 pub fn page_finished<R: Runtime>(app: &AppHandle<R>, label: &str, url: &str) {
     if let Some(t) = source_tab(label) {
+        {
+            let st = shared(app);
+            let mut s = st.lock().unwrap();
+            if let Some(p) = s.prerender.as_mut().filter(|p| p.tab == t) {
+                p.finished = true;
+                s.nav_start.remove(&t);
+                return;
+            }
+        }
         inject_cosmetics(app, t, url);
         {
             let st = shared(app);

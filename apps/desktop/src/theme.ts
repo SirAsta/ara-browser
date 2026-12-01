@@ -16,6 +16,6 @@ export function useTheme() {
     root.dataset.theme = dark ? "dark" : "light";
     root.dataset.compact = String(s.compact);
     root.dataset.motion = s.reduce_motion ? "reduce" : "full";
-    root.style.setProperty("--accent", activeSpace()?.accent ?? "#E8B04B");
+    root.style.setProperty("--accent", activeSpace()?.accent ?? "#5B8DEF");
   });
 }

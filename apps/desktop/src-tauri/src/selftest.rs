@@ -78,7 +78,10 @@ pub fn spawn_bench<R: Runtime>(app: AppHandle<R>) {
     std::thread::spawn(move || {
         let wait = |ms: u64| std::thread::sleep(Duration::from_millis(ms));
         let mut waited = 0;
-        while on_main(&app, |a| shared(a).lock().unwrap().chrome_ready_ms.is_none()) && waited < 20_000 {
+        while on_main(&app, |a| {
+            shared(a).lock().unwrap().chrome_ready_ms.is_none()
+        }) && waited < 20_000
+        {
             wait(20);
             waited += 20;
         }
@@ -91,6 +94,35 @@ pub fn spawn_bench<R: Runtime>(app: AppHandle<R>) {
             t.elapsed().as_micros()
         });
 
+        // Typed in the Command Bar, paused, pressed Enter: the page was pre-loaded.
+        let mut instant = vec![];
+        for url in [
+            "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+            "https://github.com/tauri-apps/tauri",
+            "https://www.theverge.com/tech",
+        ] {
+            let u = url.to_string();
+            on_main(&app, move |a| actions::prerender(a, &u));
+            wait(2500);
+            let u = url.to_string();
+            let (tab, us) = on_main(&app, move |a| {
+                let t = std::time::Instant::now();
+                actions::open_url(a, &u, false, false);
+                (
+                    shared(a).lock().unwrap().ws.active_tab(),
+                    t.elapsed().as_micros(),
+                )
+            });
+            if let Some(t) = tab {
+                let ms = on_main(&app, move |a| {
+                    shared(a).lock().unwrap().loads.get(&t).map(|l| l.total_ms)
+                })
+                .unwrap_or(0);
+                instant.push((url.to_string(), us, ms));
+            }
+            wait(300);
+        }
+
         let mut rows = vec![];
         let mut loaded = vec![];
         for url in BENCH_SITES {
@@ -102,7 +134,9 @@ pub fn spawn_bench<R: Runtime>(app: AppHandle<R>) {
             let Some(tab) = tab else { continue };
             let mut t = 0;
             let timing = loop {
-                let got = on_main(&app, move |a| shared(a).lock().unwrap().loads.get(&tab).copied());
+                let got = on_main(&app, move |a| {
+                    shared(a).lock().unwrap().loads.get(&tab).copied()
+                });
                 if let Some(l) = got.filter(|l| l.load_ms > 0) {
                     break Some(l);
                 }
@@ -142,13 +176,42 @@ pub fn spawn_bench<R: Runtime>(app: AppHandle<R>) {
         let mut out = String::new();
         out.push_str("## Ara benchmark\n\n| Metric | Result |\n|---|---|\n");
         out.push_str(&format!("| Launch to UI ready | {ready} ms |\n"));
-        out.push_str(&format!("| Open a New Tab | {:.2} ms |\n", ntp_us as f64 / 1000.0));
-        out.push_str(&format!("| Switch tabs (median) | {:.2} ms |\n", median(&mut sw) as f64 / 1000.0));
-        out.push_str(&format!("| Page load, click to loaded (median of {}) | {} ms |\n", rows.len(), median(&mut totals)));
-        out.push_str("\n| Page | Click → loaded | Server response | Content ready | Fully loaded |\n|---|---|---|---|---|\n");
+        out.push_str(&format!(
+            "| Open a New Tab | {:.2} ms |\n",
+            ntp_us as f64 / 1000.0
+        ));
+        out.push_str(&format!(
+            "| Switch tabs (median) | {:.2} ms |\n",
+            median(&mut sw) as f64 / 1000.0
+        ));
+        out.push_str(&format!(
+            "| Page load, click to loaded (median of {}) | {} ms |\n",
+            rows.len(),
+            median(&mut totals)
+        ));
+        out.push_str("\n### Typed, then Enter (page pre-loaded while typing)\n\n| Page | Enter → on screen |\n|---|---|\n");
+        for (u, us, ms) in &instant {
+            let host = url::Url::parse(u)
+                .ok()
+                .and_then(|x| x.host_str().map(String::from))
+                .unwrap_or_default();
+            let shown = if *ms > 0 {
+                *ms as f64
+            } else {
+                *us as f64 / 1000.0
+            };
+            out.push_str(&format!("| {host} | {shown:.1} ms |\n"));
+        }
+        out.push_str("\n### Cold loads (nothing pre-loaded)\n\n| Page | Click → loaded | Server response | Content ready | Fully loaded |\n|---|---|---|---|---|\n");
         for (u, l) in &rows {
-            let host = url::Url::parse(u).ok().and_then(|x| x.host_str().map(String::from)).unwrap_or_default();
-            out.push_str(&format!("| {host} | {} ms | {} ms | {} ms | {} ms |\n", l.total_ms, l.ttfb_ms, l.dcl_ms, l.load_ms));
+            let host = url::Url::parse(u)
+                .ok()
+                .and_then(|x| x.host_str().map(String::from))
+                .unwrap_or_default();
+            out.push_str(&format!(
+                "| {host} | {} ms | {} ms | {} ms | {} ms |\n",
+                l.total_ms, l.ttfb_ms, l.dcl_ms, l.load_ms
+            ));
         }
         println!("{out}");
         if let Ok(path) = std::env::var("ARA_BENCH_OUT") {

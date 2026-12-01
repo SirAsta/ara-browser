@@ -40,7 +40,7 @@ export function demoPayload(): Payload {
           id: 2,
           name: "Personal",
           icon: "",
-          accent: q.get("accent") ?? "#E8B04B",
+          accent: q.get("accent") ?? "#5B8DEF",
           profile: 1,
           favorites: fav,
           pinned: [

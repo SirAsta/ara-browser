@@ -27,11 +27,13 @@ function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
 
   return (
     <div class={`toolbar ${props.needsTraffic ? "needs-traffic" : ""}`} data-tauri-drag-region="deep">
-      <Show when={props.collapsed}>
-        <button class="tool" title="Show sidebar (⌘S)" onClick={() => api.settings({ autohide: false })}>
-          <Icon name="sidebar" />
-        </button>
-      </Show>
+      <button
+        class="tool"
+        title={props.collapsed ? "Show sidebar (⌘S)" : "Hide sidebar (⌘S)"}
+        onClick={() => api.settings({ autohide: !props.collapsed })}
+      >
+        <Icon name={props.collapsed ? "sidebarHidden" : "sidebar"} />
+      </button>
       <button class="tool" title="Back (⌘[)" onClick={() => api.nav("back")}>
         <Icon name="back" />
       </button>
@@ -223,24 +225,25 @@ export default function App() {
   const collapsed = () => settings().autohide && !peekOpen();
   const [newSpace, setNewSpace] = createSignal(false);
   const [toast, setToast] = createSignal<string | null>(null);
-  const needsTraffic = () =>
-    store.focus_mode ||
-    settings().autohide ||
-    placement() === "Right" ||
-    placement() === "Bottom";
+  // Window buttons hide with the sidebar, like the rest of the chrome.
+  const lightsVisible = () => !store.focus_mode && !collapsed();
+  const needsTraffic = () => lightsVisible() && (placement() === "Right" || placement() === "Bottom");
 
   let viewport!: HTMLDivElement;
   let raf = 0;
+  let last = "";
+  const measureNow = () => {
+    if (!viewport) return;
+    const r = viewport.getBoundingClientRect();
+    const rect = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+    const key = `${rect.x},${rect.y},${rect.w},${rect.h},${window.innerWidth},${window.innerHeight}`;
+    if (key === last) return;
+    last = key;
+    api.setViewport(rect, { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight });
+  };
   const measure = () => {
     cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => {
-      if (!viewport) return;
-      const r = viewport.getBoundingClientRect();
-      api.setViewport(
-        { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
-        { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight },
-      );
-    });
+    raf = requestAnimationFrame(measureNow);
   };
 
   onMount(() => {
@@ -262,12 +265,22 @@ export default function App() {
     });
   });
 
+  createEffect(() => api.trafficLights(lightsVisible()));
+
+  // While the sidebar glides open or closed, re-measure every frame so the
+  // page moves with it instead of jumping at the end.
+  let follow = 0;
   createEffect(() => {
     placement();
     collapsed();
     store.focus_mode;
-    measure();
-    setTimeout(measure, 260);
+    cancelAnimationFrame(follow);
+    const until = performance.now() + 420;
+    const step = () => {
+      measureNow();
+      if (performance.now() < until) follow = requestAnimationFrame(step);
+    };
+    step();
   });
 
   let hideTimer: number | undefined;

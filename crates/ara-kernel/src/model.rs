@@ -140,6 +140,9 @@ pub enum Theme {
     Dark,
 }
 
+/// The first Space's color: a soft sky blue.
+pub const DEFAULT_ACCENT: &str = "#5B8DEF";
+
 /// Google, the engine most people expect. Users can pick another.
 pub const DEFAULT_SEARCH: &str = "https://www.google.com/search?q={q}";
 /// v0's original default, migrated to [`DEFAULT_SEARCH`] on load.

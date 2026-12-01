@@ -54,6 +54,19 @@ pub struct App {
     pub thumbs_dir: Option<std::path::PathBuf>,
     /// Milliseconds from process start until the chrome first laid itself out.
     pub chrome_ready_ms: Option<u64>,
+    /// A page being loaded in the background while the user types.
+    pub prerender: Option<Prerender>,
+    /// Sleeping tabs the pointer is resting on; their pages load in the background.
+    pub warm: HashSet<TabId>,
+}
+
+/// A hidden page loaded under a reserved tab id while the user types, so
+/// pressing Enter shows it already loaded.
+#[derive(Debug, Clone)]
+pub struct Prerender {
+    pub tab: TabId,
+    pub url: String,
+    pub finished: bool,
 }
 
 /// How long a page took to load, for the toolbar readout and benchmarks.
@@ -100,6 +113,8 @@ impl App {
             loads: HashMap::new(),
             thumbs_dir: None,
             chrome_ready_ms: None,
+            prerender: None,
+            warm: HashSet::new(),
         }
     }
 

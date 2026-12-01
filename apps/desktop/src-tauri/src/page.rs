@@ -235,9 +235,39 @@ pub fn cosmetic_script(css: &str) -> String {
     )
 }
 
+/// A current Safari user agent. WebKit's default omits the "Version/…
+/// Safari/…" tokens, and sites like Google then serve their legacy pages.
+pub fn safari_user_agent(safari_version: Option<&str>) -> String {
+    let v = safari_version
+        .filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.'));
+    format!(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{} Safari/605.1.15",
+        v.unwrap_or("26.0")
+    )
+}
+
+/// The installed Safari's version, read once from its Info.plist.
+pub fn installed_safari_version() -> Option<String> {
+    let plist = std::fs::read_to_string("/Applications/Safari.app/Contents/Info.plist").ok()?;
+    let at = plist.find("<key>CFBundleShortVersionString</key>")?;
+    let rest = &plist[at..];
+    let start = rest.find("<string>")? + "<string>".len();
+    let end = rest[start..].find("</string>")?;
+    Some(rest[start..start + end].trim().to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn user_agent_looks_like_safari() {
+        let ua = safari_user_agent(Some("26.1"));
+        assert!(ua.contains("Version/26.1 Safari/605.1.15"));
+        assert!(ua.starts_with("Mozilla/5.0 (Macintosh;"));
+        assert!(safari_user_agent(Some("26;rm -rf")).contains("Version/26.0 "));
+        assert!(safari_user_agent(None).contains("Version/26.0 "));
+    }
 
     #[test]
     fn parses_peek_and_open() {

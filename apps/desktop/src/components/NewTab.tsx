@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { Menu, MenuItem } from "@tauri-apps/api/menu";
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { activeSpace, api, hostOf, native, prettyUrl, searchPlaceholder, store, type CmdItem } from "../api";
+import { activeSpace, api, hostOf, native, prerenderSoon, prettyUrl, searchPlaceholder, store, type CmdItem } from "../api";
 import { Favicon } from "./Favicon";
 import { Icon } from "./Icon";
 import { Mark } from "./Mark";
@@ -88,6 +88,7 @@ export function NewTab() {
     if (scope() === "tabs") res = res.filter((r) => r.kind === "switchTab" || r.kind === "openArchived");
     setItems(res.slice(0, 7));
     setSel(0);
+    if (scope() === "web") prerenderSoon(res);
   };
 
   const run = () => {
@@ -137,6 +138,7 @@ export function NewTab() {
                 } else if (e.key === "Escape") {
                   input.value = "";
                   setItems([]);
+                  api.cancelPrerender();
                 }
               }}
             />

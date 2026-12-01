@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { native } from "../api";
 import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
-import { api, hostOf, prettyUrl, searchPlaceholder, store, type CmdItem } from "../api";
+import { api, hostOf, prerenderSoon, prettyUrl, searchPlaceholder, store, type CmdItem } from "../api";
 import { Icon } from "../components/Icon";
 import { useTheme } from "../theme";
 import "./overlay.css";
@@ -98,6 +98,7 @@ function CommandBar() {
     const res = await api.query(q);
     setItems(res);
     setSel(0);
+    if (!replace()) prerenderSoon(res);
   };
 
   const focus = () => {

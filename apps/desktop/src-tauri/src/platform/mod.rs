@@ -23,6 +23,7 @@ mod fallback {
     ) {
     }
     pub fn place_traffic_lights<R: Runtime>(_w: &tauri::Window<R>, _left: f64, _center_y: f64) {}
+    pub fn set_traffic_lights_visible<R: Runtime>(_w: &tauri::Window<R>, _visible: bool) {}
     pub fn rules_ready() -> bool {
         true
     }

@@ -55,14 +55,14 @@ export async function folderMenu(id: number, startRename: () => void) {
 
 export async function spaceMenu(id: number, rename: () => void) {
   const canDelete = store.state.spaces.length > 1;
-  const accents = ["#E8B04B", "#6FA8DC", "#8BC48A", "#D58AC0", "#E07A5F", "#7C83DB", "#9A9389"];
+  const accents = ["#5B8DEF", "#8B7CF6", "#3FB28C", "#E879A9", "#56B6C2", "#7C83DB", "#9A9389"];
   const menu = await Menu.new({
     items: [
       await MenuItem.new({ text: "Rename Space…", action: rename }),
       await Submenu.new({
         text: "Color",
         items: await Promise.all(
-          ["Amber", "Sky", "Sage", "Orchid", "Coral", "Iris", "Stone"].map((name, i) =>
+          ["Sky", "Violet", "Mint", "Rose", "Teal", "Iris", "Stone"].map((name, i) =>
             MenuItem.new({ text: name, action: () => api.updateSpace(id, { accent: accents[i] }) }),
           ),
         ),

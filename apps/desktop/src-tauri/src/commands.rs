@@ -25,19 +25,37 @@ pub fn state(app: AppHandle<R>) -> serde_json::Value {
 
 #[tauri::command]
 pub fn set_viewport(app: AppHandle<R>, rect: Rect, window: Rect) {
-    {
+    let first = {
         let st = shared(&app);
         let mut s = st.lock().unwrap();
         if s.viewport == rect && s.window == window {
             return;
         }
+        let first = s.viewport.w <= 1.0 || s.viewport.h <= 1.0;
         s.viewport = rect;
         s.window = window;
         if s.chrome_ready_ms.is_none() {
             s.chrome_ready_ms = crate::BOOT.get().map(|b| b.elapsed().as_millis() as u64);
+            if std::env::var_os("ARA_TRACE").is_some() {
+                eprintln!("trace: chrome ready {:?} ms", s.chrome_ready_ms);
+            }
         }
+        first
+    };
+    // Called every frame while the sidebar animates: only move the pages.
+    if first {
+        actions::refresh(&app);
+    } else {
+        actions::relayout(&app);
     }
-    actions::refresh(&app);
+}
+
+#[tauri::command]
+pub fn traffic_lights(app: AppHandle<R>, visible: bool) {
+    use tauri::Manager;
+    if let Some(w) = app.get_window(crate::engine::MAIN) {
+        crate::platform::set_traffic_lights_visible(&w, visible);
+    }
 }
 
 pub fn command_list() -> Vec<CommandEntry> {
@@ -164,6 +182,21 @@ pub fn thumbnails(
     urls: Vec<String>,
 ) -> std::collections::HashMap<String, String> {
     actions::thumbnails(&app, &urls)
+}
+
+#[tauri::command]
+pub fn prerender(app: AppHandle<R>, input: String) {
+    actions::prerender(&app, &input);
+}
+
+#[tauri::command]
+pub fn cancel_prerender(app: AppHandle<R>) {
+    actions::cancel_prerender(&app);
+}
+
+#[tauri::command]
+pub fn warm(app: AppHandle<R>, tab: u64) {
+    actions::warm(&app, TabId(tab));
 }
 
 #[tauri::command]

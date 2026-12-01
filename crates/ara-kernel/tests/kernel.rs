@@ -454,3 +454,42 @@ fn new_tab_pages_never_sleep_or_archive() {
     w.archive_sweep();
     assert!(w.archive.iter().all(|x| x.tab.url != NEW_TAB_URL));
 }
+
+#[test]
+fn new_spaces_are_not_orange_and_old_orange_migrates() {
+    let mut w = ws();
+    assert_ne!(
+        w.space(w.active_space).unwrap().accent.to_uppercase(),
+        "#E8B04B"
+    );
+    let id = w.active_space;
+    w.update_space(id, None, None, Some("#E8B04B".into()));
+    w.repair();
+    assert_eq!(w.space(id).unwrap().accent, DEFAULT_ACCENT);
+}
+
+#[test]
+fn reserved_ids_are_unique_and_open_as_today_tabs() {
+    let mut w = ws();
+    let r = w.reserve_tab_id();
+    let other = w.open_tab("https://x.com/", Zone::Today, false);
+    assert_ne!(r, other);
+    let t = w.open_reserved(r, "https://a.com/");
+    assert_eq!(t, r);
+    assert_eq!(w.tab(r).unwrap().url, "https://a.com/");
+    assert_eq!(w.active_tab(), Some(r));
+    assert_eq!(w.space(w.active_space).unwrap().today[0], r);
+}
+
+#[test]
+fn open_reserved_takes_the_place_of_the_active_new_tab_page() {
+    let mut w = ws();
+    w.open_tab("https://b.com/", Zone::Today, false);
+    let ntp = w.open_new_tab();
+    let r = w.reserve_tab_id();
+    w.open_reserved(r, "https://a.com/");
+    assert!(w.tab(ntp).is_none());
+    let today = &w.space(w.active_space).unwrap().today;
+    assert_eq!(today.len(), 2);
+    assert_eq!(today[0], r);
+}

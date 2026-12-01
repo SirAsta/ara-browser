@@ -4,7 +4,7 @@
     "back": "IconChevronLeftMedium",
     "forward": "IconChevronRightMedium",
     "reload": "IconArrowRotateClockwise",
-    "sidebar": "IconSidebar",
+    "sidebar": "IconSidebarSimpleLeftWide",
     "plus": "IconPlusLarge",
     "plusSmall": "IconPlusMedium",
     "x": "IconCrossMedium",
@@ -32,6 +32,7 @@
     "tabs": "IconBrowserTabs",
     "check": "IconCheckmark1Medium",
     "bolt": "IconLightning",
-    "clock": "IconClock"
+    "clock": "IconClock",
+    "sidebarHidden": "IconSidebarHiddenLeftWide"
   }
 }

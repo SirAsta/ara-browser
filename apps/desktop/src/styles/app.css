@@ -97,8 +97,8 @@ button,
     radial-gradient(120% 80% at 0% 100%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 70%),
     var(--backdrop);
   transition:
-    grid-template-columns var(--med) var(--ease),
-    grid-template-rows var(--med) var(--ease);
+    grid-template-columns var(--glide-time) var(--glide),
+    grid-template-rows var(--glide-time) var(--glide);
 }
 .shell[data-placement="Left"] {
   grid-template: "side stage" 1fr / var(--sidebar-w) 1fr;
@@ -113,10 +113,10 @@ button,
   grid-template: "stage" 1fr "strip" var(--strip-h) / 1fr;
 }
 .shell[data-collapsed="true"][data-placement="Left"] {
-  grid-template-columns: 8px 1fr;
+  grid-template-columns: 0px 1fr;
 }
 .shell[data-collapsed="true"][data-placement="Right"] {
-  grid-template-columns: 1fr 8px;
+  grid-template-columns: 1fr 0px;
 }
 .shell[data-collapsed="true"][data-placement="Top"] {
   grid-template-rows: 8px 1fr;
@@ -552,7 +552,9 @@ button,
   flex-direction: column;
   padding-bottom: 6px;
   overflow: hidden;
-  transition: opacity var(--med) var(--ease), transform var(--med) var(--ease);
+  transition:
+    opacity calc(var(--glide-time) * 0.7) var(--glide),
+    transform var(--glide-time) var(--glide);
 }
 .shell[data-collapsed="true"] .sidebar,
 .shell[data-focus="true"] .sidebar {
@@ -560,10 +562,10 @@ button,
   pointer-events: none;
 }
 .shell[data-collapsed="true"][data-placement="Left"] .sidebar {
-  transform: translateX(-16px);
+  transform: translateX(-40px);
 }
 .shell[data-collapsed="true"][data-placement="Right"] .sidebar {
-  transform: translateX(16px);
+  transform: translateX(40px);
 }
 
 .edge {
@@ -572,11 +574,11 @@ button,
 }
 .shell[data-placement="Left"] .edge {
   inset: 0 auto 0 0;
-  width: 8px;
+  width: 6px;
 }
 .shell[data-placement="Right"] .edge {
   inset: 0 0 0 auto;
-  width: 8px;
+  width: 6px;
 }
 .shell[data-placement="Top"] .edge {
   inset: 0 0 auto 0;
@@ -588,7 +590,7 @@ button,
 }
 
 .side-head {
-  height: var(--toolbar-h);
+  height: var(--head-h);
   flex: none;
   display: flex;
   align-items: center;

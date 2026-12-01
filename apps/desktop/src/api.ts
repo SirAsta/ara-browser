@@ -186,6 +186,10 @@ export const api = {
   openInput: (text: string, replace: boolean) => invoke("open_input", { text, replace }),
   closeOverlay: () => invoke("close_overlay"),
   newTab: () => invoke("new_tab"),
+  prerender: (input: string) => invoke("prerender", { input }),
+  cancelPrerender: () => invoke("cancel_prerender"),
+  warm: (tab: number) => invoke("warm", { tab }),
+  trafficLights: (visible: boolean) => invoke("traffic_lights", { visible }),
   thumbnails: (urls: string[]) => invoke<Record<string, string>>("thumbnails", { urls }),
   commandBar: (replace = false) => invoke("open_command_bar", { replace }),
   activate: (tab: number) => invoke("activate", { tab }),
@@ -266,3 +270,13 @@ export function searchPlaceholder() {
   return name ? `Search ${name} or type a URL` : "Search or type a URL";
 }
 
+
+let prerenderTimer: number | undefined;
+/** Pre-loads the top result after a short pause in typing, so Enter is instant. */
+export function prerenderSoon(items: CmdItem[]) {
+  clearTimeout(prerenderTimer);
+  const top = items[0];
+  if (!top || !("url" in top) || !/^https?:/.test(top.url)) return;
+  if (top.kind !== "navigate" && top.kind !== "search" && top.kind !== "siteSearch") return;
+  prerenderTimer = window.setTimeout(() => api.prerender(top.url), 220);
+}

@@ -87,8 +87,16 @@ pub fn run() {
         .menu(menu::build)
         .on_menu_event(|app, event| menu::run_action(app, event.id().as_ref()))
         .setup(|app| {
+            let trace = std::env::var_os("ARA_TRACE").is_some();
+            let since = || BOOT.get().map(|b| b.elapsed().as_millis()).unwrap_or(0);
+            if trace {
+                eprintln!("trace: setup start {} ms", since());
+            }
             let handle = app.handle().clone();
             app.manage(Mutex::new(load_state(&handle)));
+            if trace {
+                eprintln!("trace: state loaded {} ms", since());
+            }
 
             #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
             let mut b =
@@ -114,8 +122,11 @@ pub fn run() {
                     });
             }
             let main = b.build()?;
+            if trace {
+                eprintln!("trace: window built {} ms", since());
+            }
             platform::guard_webview(main.as_ref());
-            platform::place_traffic_lights(&main.as_ref().window(), 16.0, 21.0);
+            platform::place_traffic_lights(&main.as_ref().window(), 18.0, 28.0);
             {
                 let w = main.as_ref().window();
                 main.as_ref().window().on_window_event(move |e| {
@@ -126,7 +137,7 @@ pub fn run() {
                             | tauri::WindowEvent::ScaleFactorChanged { .. }
                             | tauri::WindowEvent::ThemeChanged(_)
                     ) {
-                        platform::place_traffic_lights(&w, 16.0, 21.0);
+                        platform::place_traffic_lights(&w, 18.0, 28.0);
                     }
                 });
             }
@@ -174,6 +185,10 @@ pub fn run() {
             commands::close_overlay,
             commands::new_tab,
             commands::thumbnails,
+            commands::traffic_lights,
+            commands::prerender,
+            commands::cancel_prerender,
+            commands::warm,
             commands::open_command_bar,
             commands::activate,
             commands::close_tab,

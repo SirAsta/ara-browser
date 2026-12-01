@@ -37,16 +37,21 @@
   --r-sm: 8.4px;
   --r-md: 11.2px;
   --r-lg: 16.8px;
-  --r-card: 16px;
-  --inset: 0px;
+  --r-card: 12px;
+  --inset: 6px;
 
   --sidebar-w: 256px;
   --strip-h: 42px;
-  --toolbar-h: 42px;
+  --toolbar-h: 44px;
+  /* Sidebar header = card inset + toolbar, so both rows share a center line. */
+  --head-h: calc(var(--inset) + var(--toolbar-h));
   --row-h: 32px;
   --traffic: 78px;
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Sidebar open/close: quick start, long soft settle. */
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --glide-time: 300ms;
   --spring: cubic-bezier(0.34, 1.36, 0.64, 1);
   --fast: 140ms;
   --med: 220ms;
