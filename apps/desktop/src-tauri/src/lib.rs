@@ -145,6 +145,7 @@ pub fn run() {
             commands::little_navigate,
             commands::little_promote,
             commands::little_nav,
+            commands::site_searches,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Ara");

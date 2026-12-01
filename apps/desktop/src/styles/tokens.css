@@ -1,0 +1,108 @@
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/InstrumentSerif-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/InstrumentSerif-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Cantarell", "Ubuntu", sans-serif;
+  --font-display: "Instrument Serif", "New York", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+
+  --accent: #e8b04b;
+
+  /* Light — warm, sunlit cream */
+  --backdrop: rgba(247, 243, 234, 0.62);
+  --backdrop-solid: #f4efe4;
+  --wash: color-mix(in oklab, var(--accent) 16%, transparent);
+  --text: #2b2722;
+  --text-2: #6f685d;
+  --text-3: #a39b8e;
+  --hover: rgba(60, 45, 20, 0.055);
+  --press: rgba(60, 45, 20, 0.09);
+  --row-active: rgba(255, 255, 255, 0.92);
+  --row-active-shadow: 0 0.5px 0 rgba(0, 0, 0, 0.04), 0 1px 3px rgba(80, 60, 20, 0.1);
+  --tile: rgba(255, 255, 255, 0.5);
+  --tile-hover: rgba(255, 255, 255, 0.78);
+  --tile-border: rgba(80, 60, 20, 0.06);
+  --card: #ffffff;
+  --card-border: rgba(60, 45, 20, 0.08);
+  --card-shadow: 0 0 0 0.5px rgba(60, 45, 20, 0.06), 0 1px 2px rgba(60, 45, 20, 0.05), 0 10px 30px -8px rgba(80, 55, 15, 0.12);
+  --toolbar-text: #5b554c;
+  --field: rgba(60, 45, 20, 0.05);
+  --separator: rgba(60, 45, 20, 0.08);
+  --scrim: rgba(40, 30, 15, 0.16);
+  --palette: rgba(255, 253, 249, 0.98);
+  --palette-border: rgba(60, 45, 20, 0.1);
+  --palette-shadow: 0 0 0 0.5px rgba(60, 45, 20, 0.08), 0 24px 70px -12px rgba(60, 40, 10, 0.32), 0 6px 18px rgba(60, 40, 10, 0.08);
+  --selection: color-mix(in oklab, var(--accent) 22%, white);
+  --danger: #d0533a;
+
+  --radius-card: 10px;
+  --radius-row: 8px;
+  --radius-tile: 10px;
+  --inset: 6px;
+  --sidebar-w: 248px;
+  --strip-h: 42px;
+  --toolbar-h: 38px;
+  --row-h: 32px;
+  --traffic: 78px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --fast: 150ms;
+  --med: 220ms;
+}
+
+[data-theme="dark"] {
+  --backdrop: rgba(30, 28, 26, 0.6);
+  --backdrop-solid: #1f1d1b;
+  --wash: color-mix(in oklab, var(--accent) 12%, transparent);
+  --text: #efeae2;
+  --text-2: #a8a196;
+  --text-3: #756f66;
+  --hover: rgba(255, 255, 255, 0.06);
+  --press: rgba(255, 255, 255, 0.1);
+  --row-active: rgba(255, 255, 255, 0.11);
+  --row-active-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --tile: rgba(255, 255, 255, 0.06);
+  --tile-hover: rgba(255, 255, 255, 0.11);
+  --tile-border: rgba(255, 255, 255, 0.05);
+  --card: #1b1a19;
+  --card-border: rgba(255, 255, 255, 0.07);
+  --card-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 10px 30px -8px rgba(0, 0, 0, 0.5);
+  --toolbar-text: #bdb6ab;
+  --field: rgba(255, 255, 255, 0.06);
+  --separator: rgba(255, 255, 255, 0.08);
+  --scrim: rgba(0, 0, 0, 0.32);
+  --palette: rgba(36, 34, 32, 0.98);
+  --palette-border: rgba(255, 255, 255, 0.08);
+  --palette-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 24px 70px -12px rgba(0, 0, 0, 0.7);
+  --selection: color-mix(in oklab, var(--accent) 30%, #2a2826);
+}
+
+[data-compact="true"] {
+  --row-h: 28px;
+  --sidebar-w: 228px;
+}
+
+[data-motion="reduce"] {
+  --fast: 0ms;
+  --med: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fast: 0ms;
+    --med: 0ms;
+  }
+}

@@ -441,3 +441,20 @@ impl<RT: Runtime> WebviewUrlOf for AppHandle<RT> {
             .map(|u| u.to_string())
     }
 }
+
+#[derive(serde::Serialize)]
+pub struct SiteSearchInfo {
+    keyword: String,
+    name: String,
+}
+
+#[tauri::command]
+pub fn site_searches() -> Vec<SiteSearchInfo> {
+    ara_url::default_site_searches()
+        .into_iter()
+        .map(|s| SiteSearchInfo {
+            keyword: s.keyword,
+            name: s.name,
+        })
+        .collect()
+}

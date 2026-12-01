@@ -14,6 +14,9 @@ use crate::layout::{centered, split_rects, Rect};
 use crate::page::{self, PageMessage};
 use crate::state::{Overlay, Shared};
 
+/// Height of the Peek frame header drawn by the overlay.
+const PEEK_BAR: f64 = 36.0;
+
 #[derive(Serialize)]
 struct ShieldInfo {
     host: Option<String>,
@@ -26,6 +29,7 @@ struct Payload<'a> {
     overlay: &'a Overlay,
     focus_mode: bool,
     shield: ShieldInfo,
+    viewport: Rect,
 }
 
 enum Op {
@@ -131,6 +135,7 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
                 relaxed: host.as_deref().is_some_and(|h| s.shield.is_relaxed(h)),
                 host,
             },
+            viewport: s.viewport,
         })
         .unwrap_or_default();
         let changed = payload != s.last_payload;
@@ -215,8 +220,8 @@ fn sync_overlay<R: Runtime>(app: &AppHandle<R>, overlay: &Overlay, peek_rect: Re
                 ) {
                     if let Ok(wv) = window.add_child(
                         b,
-                        LogicalPosition::new(peek_rect.x, peek_rect.y + 24.0),
-                        LogicalSize::new(peek_rect.w, peek_rect.h - 24.0),
+                        LogicalPosition::new(peek_rect.x, peek_rect.y + PEEK_BAR),
+                        LogicalSize::new(peek_rect.w, peek_rect.h - PEEK_BAR),
                     ) {
                         crate::platform::style_page(&wv);
                         let _ = wv.set_focus();
