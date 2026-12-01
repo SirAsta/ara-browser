@@ -1,0 +1,13 @@
+[package]
+name = "ara-rules"
+description = "Air Traffic Control: URL routing rules for Ara"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+url.workspace = true
+regex.workspace = true
+thiserror.workspace = true
