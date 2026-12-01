@@ -1,0 +1,11 @@
+[package]
+name = "ara-url"
+description = "Omnibox input classification, clean URLs and site search for Ara"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+url.workspace = true
+serde.workspace = true
