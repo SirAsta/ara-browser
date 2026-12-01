@@ -163,7 +163,7 @@ pub fn rank(query: &str, ctx: &Context) -> Vec<Item> {
         .iter()
         .filter_map(|t| fz.score(&format!("{} {}", t.title, t.url)).map(|s| (s, t)))
         .collect();
-    tabs.sort_by(|a, b| b.0.cmp(&a.0));
+    tabs.sort_by_key(|e| std::cmp::Reverse(e.0));
     out.extend(
         tabs.into_iter()
             .take(MAX_TABS)
@@ -180,7 +180,7 @@ pub fn rank(query: &str, ctx: &Context) -> Vec<Item> {
         .iter()
         .filter_map(|c| fz.score(&c.title).map(|s| (s, c)))
         .collect();
-    cmds.sort_by(|a, b| b.0.cmp(&a.0));
+    cmds.sort_by_key(|e| std::cmp::Reverse(e.0));
     out.extend(cmds.into_iter().take(4).map(|(_, c)| Item::Command {
         id: c.id.clone(),
         title: c.title.clone(),
@@ -192,7 +192,7 @@ pub fn rank(query: &str, ctx: &Context) -> Vec<Item> {
         .iter()
         .filter_map(|a| fz.score(&format!("{} {}", a.title, a.url)).map(|s| (s, a)))
         .collect();
-    arch.sort_by(|a, b| b.0.cmp(&a.0));
+    arch.sort_by_key(|e| std::cmp::Reverse(e.0));
     out.extend(arch.into_iter().take(3).map(|(_, a)| Item::OpenArchived {
         index: a.index,
         title: a.title.clone(),
