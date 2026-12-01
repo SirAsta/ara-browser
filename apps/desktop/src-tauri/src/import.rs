@@ -332,10 +332,18 @@ pub fn repair_after_load<R: Runtime>(app: &AppHandle<R>) {
                 t.state = TabState::Sleeping;
             }
         }
-        if !broken.is_empty() {
+        let mut archived = 0;
+        for a in s.ws.archive.iter_mut() {
+            if let Some(u) = ara_import::browsers::repair_glued_url(&a.tab.url) {
+                a.tab.url = u;
+                a.tab.title.clear();
+                archived += 1;
+            }
+        }
+        if !broken.is_empty() || archived > 0 {
             s.dirty = true;
         }
-        broken.len()
+        broken.len() + archived
     };
     let dia_icons = home().join("Library/Application Support/Dia/User Data/Default/Favicons");
     if fixed > 0 && dia_icons.exists() {

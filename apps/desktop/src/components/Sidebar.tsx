@@ -1,5 +1,5 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
-import { activeSpace, api, NEW_TAB_URL, niceTitle, prOf, store, type UiNode, type UiTab } from "../api";
+import { activeSpace, api, native, NEW_TAB_URL, niceTitle, prOf, store, type UiNode, type UiTab } from "../api";
 import { dropInto, endDrag, hover, spotFor, startDrag } from "../dnd";
 import { Favicon } from "./Favicon";
 import { Icon } from "./Icon";
@@ -236,6 +236,13 @@ function allTabs(nodes: UiNode[], out: UiTab[] = []): UiTab[] {
   return out;
 }
 
+/** Opens Settings at Connections. */
+function openConnections() {
+  sessionStorage.setItem("ara-settings-section", "connections");
+  api.openSettings();
+  window.dispatchEvent(new Event("ara-settings-section"));
+}
+
 /** Newest pull requests from GitHub, plus any PR tabs you have open. */
 function PullRequests() {
   const [all, setAll] = createSignal(false);
@@ -255,7 +262,7 @@ function PullRequests() {
   };
   const shown = () => (all() ? items() : items().slice(0, 5));
   return (
-    <Show when={items().length || store.github?.connected}>
+    <Show when={native || items().length}>
       <div class="group">
         <div class="section">
           Pull Requests
@@ -271,7 +278,25 @@ function PullRequests() {
             </button>
           </Show>
         </div>
-        <Show when={items().length} fallback={<div class="row muted"><Icon name="github" /><span class="title">No open pull requests</span></div>}>
+        <Show
+          when={items().length}
+          fallback={
+            <Show
+              when={store.github?.connected}
+              fallback={
+                <div class="row muted" onMouseDown={(e) => e.button === 0 && openConnections()}>
+                  <Icon name="github" />
+                  <span class="title">Connect GitHub</span>
+                </div>
+              }
+            >
+              <div class="row muted">
+                <Icon name="github" />
+                <span class="title">No open pull requests</span>
+              </div>
+            </Show>
+          }
+        >
           <For each={shown()}>
             {(p) => (
               <div

@@ -371,7 +371,17 @@ function About() {
 
 /** Ara's Settings page, drawn in the content card like the New Tab page. */
 export function SettingsPage() {
-  const [section, setSection] = createSignal<Section>("general");
+  const wanted = () => (sessionStorage.getItem("ara-settings-section") as Section | null) ?? "general";
+  const [section, setSection] = createSignal<Section>(wanted());
+  onMount(() => {
+    sessionStorage.removeItem("ara-settings-section");
+    const jump = () => {
+      setSection(wanted());
+      sessionStorage.removeItem("ara-settings-section");
+    };
+    window.addEventListener("ara-settings-section", jump);
+    onCleanup(() => window.removeEventListener("ara-settings-section", jump));
+  });
   return (
     <div class="settings">
       <nav class="set-nav">
