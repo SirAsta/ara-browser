@@ -1,0 +1,17 @@
+[package]
+name = "ara-store"
+description = "Local-first persistence and session restore for Ara"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ara-kernel = { path = "../ara-kernel" }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
