@@ -75,6 +75,7 @@ pub fn run() {
             let handle = app.handle().clone();
             app.manage(Mutex::new(load_state(&handle)));
 
+            #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
             let mut b =
                 WebviewWindowBuilder::new(app, engine::MAIN, WebviewUrl::App("index.html".into()))
                     .title("Ara")
