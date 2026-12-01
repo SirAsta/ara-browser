@@ -33,6 +33,12 @@ fn load_state(app: &tauri::AppHandle) -> App {
         .and_then(|s| s.load_workspace())
         .unwrap_or_else(Workspace::new_default);
     ws.set_now(state::now_ms());
+    if let Some(ms) = std::env::var("ARA_SLEEP_AFTER_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
+        ws.settings.sleep_after_ms = ms;
+    }
     // Only what is on screen comes back live; everything else wakes on demand.
     let on_screen = ws.on_screen();
     let ids: Vec<_> = ws.tabs.keys().copied().collect();
@@ -96,6 +102,9 @@ pub fn run() {
             platform::update_content_rules(&handle);
             if std::env::var_os("ARA_SELFTEST").is_some() {
                 selftest::spawn(handle.clone());
+            }
+            if let Ok(urls) = std::env::var("ARA_PERF_URLS") {
+                selftest::spawn_perf(handle.clone(), urls);
             }
 
             std::thread::spawn(move || {

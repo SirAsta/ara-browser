@@ -35,6 +35,20 @@ fn check(name: &str, ok: bool, detail: impl std::fmt::Display) -> bool {
     ok
 }
 
+/// `ARA_PERF_URLS=a,b,c` opens each URL as a Today tab, one every 1.5 s, so
+/// `scripts/perf.sh` can measure memory with a realistic tab load.
+pub fn spawn_perf<R: Runtime>(app: AppHandle<R>, urls: String) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(2000));
+        for u in urls.split(',').map(str::trim).filter(|u| !u.is_empty()) {
+            let u = u.to_string();
+            on_main(&app, move |a| actions::open_url(a, &u, false, false));
+            std::thread::sleep(Duration::from_millis(1500));
+        }
+        eprintln!("PERF opened all tabs");
+    });
+}
+
 pub fn spawn<R: Runtime>(app: AppHandle<R>) {
     std::thread::spawn(move || {
         let wait = |s: u64| std::thread::sleep(Duration::from_millis(s));
