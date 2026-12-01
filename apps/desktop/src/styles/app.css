@@ -64,17 +64,16 @@ input {
   flex: none;
 }
 
-.drag {
-  -webkit-app-region: drag;
-  app-region: drag;
-}
-.drag button,
-.drag input,
-.drag .row,
-.drag .chip,
-.drag .fav {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
+/* Things you can click show the hand cursor. */
+button,
+.row,
+.chip,
+.fav,
+.ntp-card,
+.space-dot,
+.result,
+[role="button"] {
+  cursor: pointer;
 }
 
 .kbd {

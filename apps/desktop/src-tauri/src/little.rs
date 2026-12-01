@@ -35,7 +35,8 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, url: Option<String>) {
             .hidden_title(true)
             .traffic_light_position(LogicalPosition::new(14.0, 22.0));
     }
-    if b.build().is_ok() {
+    if let Ok(w) = b.build() {
+        crate::platform::guard_webview(w.as_ref());
         if let Some(u) = url {
             navigate(app, &label, &u);
         }

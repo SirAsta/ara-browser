@@ -280,7 +280,7 @@ export function Sidebar(props: { onNewSpace: () => void }) {
 
   return (
     <aside class="sidebar" onWheel={onWheel}>
-      <div class="side-head drag">
+      <div class="side-head" data-tauri-drag-region="deep">
         <button class="tool" title="Hide sidebar (⌘S)" onClick={() => api.settings({ autohide: true })}>
           <Icon name="sidebar" />
         </button>

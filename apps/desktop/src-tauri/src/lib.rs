@@ -99,7 +99,8 @@ pub fn run() {
                         interactive: false,
                     });
             }
-            b.build()?;
+            let main = b.build()?;
+            platform::guard_webview(main.as_ref());
             platform::update_content_rules(&handle);
             if std::env::var_os("ARA_SELFTEST").is_some() {
                 selftest::spawn(handle.clone());

@@ -266,6 +266,7 @@ fn ensure_overlay<R: Runtime>(
         .transparent(true)
         .auto_resize();
     if let Ok(wv) = window.add_child(b, LogicalPosition::new(0.0, 0.0), size) {
+        crate::platform::guard_webview(&wv);
         let _ = wv.set_focus();
     }
 }

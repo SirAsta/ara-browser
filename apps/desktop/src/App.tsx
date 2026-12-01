@@ -83,7 +83,7 @@ function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
   const [copied, setCopied] = createSignal(false);
 
   return (
-    <div class={`toolbar drag ${props.needsTraffic ? "needs-traffic" : ""}`}>
+    <div class={`toolbar ${props.needsTraffic ? "needs-traffic" : ""}`} data-tauri-drag-region="deep">
       <Show when={props.collapsed}>
         <button class="tool" title="Show sidebar (⌘S)" onClick={() => api.settings({ autohide: false })}>
           <Icon name="sidebar" />
@@ -163,7 +163,8 @@ function Strip() {
   let wheel = 0;
   return (
     <div
-      class="strip drag"
+      class="strip"
+      data-tauri-drag-region
       onWheel={(e) => {
         if (e.deltaX !== 0 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
         wheel += e.deltaY;
@@ -193,7 +194,7 @@ function Strip() {
       <Show when={pinned().length || (space()?.favorites.length ?? 0)}>
         <span class="sep" />
       </Show>
-      <div class="tabs">
+      <div class="tabs" data-tauri-drag-region>
         <For each={space()?.today ?? []}>
           {(t) => (
             <div

@@ -2,12 +2,14 @@ use std::cell::RefCell;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 use block2::RcBlock;
 use objc2::msg_send;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, AnyObject};
-use objc2_foundation::{NSError, NSString};
+use objc2::runtime::{AnyClass, AnyObject, Sel};
+use objc2::sel;
+use objc2_foundation::{NSError, NSPoint, NSRect, NSString};
 use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use crate::actions::shared;
@@ -22,6 +24,116 @@ thread_local! {
     /// Compiled WKContentRuleLists, owned by the main thread.
     static RULES: RefCell<Vec<Retained<AnyObject>>> = const { RefCell::new(Vec::new()) };
     static RULE_IDS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The webview class [`guard_cursor`] patched, and its superclass (whose
+/// `mouseMoved:` the patch forwards to).
+static GUARDED: OnceLock<Option<(usize, usize)>> = OnceLock::new();
+
+/// True when another visible view above `this` (a later sibling) contains
+/// the mouse, i.e. this webview is covered at the pointer.
+unsafe fn covered(this: &AnyObject, event: *mut AnyObject) -> bool {
+    let sup: *mut AnyObject = msg_send![this, superview];
+    if sup.is_null() || event.is_null() {
+        return false;
+    }
+    let loc: NSPoint = msg_send![event, locationInWindow];
+    let nil: *mut AnyObject = std::ptr::null_mut();
+    let p: NSPoint = msg_send![sup, convertPoint: loc, fromView: nil];
+    let subs: *mut AnyObject = msg_send![sup, subviews];
+    let n: usize = msg_send![subs, count];
+    let me = this as *const AnyObject as *mut AnyObject;
+    let mut above = false;
+    for i in 0..n {
+        let v: *mut AnyObject = msg_send![subs, objectAtIndex: i];
+        if v == me {
+            above = true;
+            continue;
+        }
+        if !above {
+            continue;
+        }
+        let hidden: bool = msg_send![v, isHidden];
+        if hidden {
+            continue;
+        }
+        let f: NSRect = msg_send![v, frame];
+        if p.x >= f.origin.x
+            && p.x < f.origin.x + f.size.width
+            && p.y >= f.origin.y
+            && p.y < f.origin.y + f.size.height
+        {
+            return true;
+        }
+    }
+    false
+}
+
+unsafe extern "C-unwind" fn guarded_mouse_moved(
+    this: &AnyObject,
+    _sel: Sel,
+    event: *mut AnyObject,
+) {
+    if covered(this, event) {
+        return;
+    }
+    if let Some(Some((_, sup))) = GUARDED.get() {
+        let sup = &*(*sup as *const AnyClass);
+        let _: () = msg_send![super(this, sup), mouseMoved: event];
+    }
+}
+
+/// Stacked WKWebViews all receive mouse-moved events from their tracking
+/// areas, so a webview *under* a page (Ara's chrome) keeps resetting the
+/// cursor the page set, which makes it flicker. This adds a `mouseMoved:`
+/// override to wry's webview class that drops the event while the view is
+/// covered at the pointer. The class is patched once, in place.
+pub unsafe fn guard_cursor(view: *mut AnyObject) {
+    if view.is_null() {
+        return;
+    }
+    let cls: &AnyClass = (*view).class();
+    GUARDED.get_or_init(|| {
+        let sup = cls.superclass()?;
+        let imp: objc2::runtime::Imp = std::mem::transmute(
+            guarded_mouse_moved as unsafe extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject),
+        );
+        let added = objc2::ffi::class_addMethod(
+            cls as *const AnyClass as *mut AnyClass,
+            sel!(mouseMoved:),
+            imp,
+            c"v@:@".as_ptr(),
+        );
+        added.as_bool().then_some((
+            cls as *const AnyClass as usize,
+            sup as *const AnyClass as usize,
+        ))
+    });
+}
+
+/// Applies [`guard_cursor`] to a Tauri webview.
+pub fn guard_webview<R: Runtime>(wv: &Webview<R>) {
+    let _ = wv.with_webview(|pw| unsafe { guard_cursor(pw.inner() as *mut AnyObject) });
+}
+
+/// Self-test helper: whether `wv` would ignore a mouse move at window point
+/// (`x`, `y_from_top`), and whether its class was swapped.
+pub fn probe_cursor_guard<R: Runtime>(wv: &Webview<R>, x: f64, y_from_top: f64) -> (bool, bool) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let _ = wv.with_webview(move |pw| unsafe {
+        let view = pw.inner() as *mut AnyObject;
+        let class_ok = GUARDED.get().is_some_and(|g| g.is_some_and(|(c, _)| c == (*view).class() as *const AnyClass as usize));
+        let window: *mut AnyObject = msg_send![view, window];
+        let frame: NSRect = msg_send![window, contentLayoutRect];
+        let p = NSPoint::new(x, frame.size.height - y_from_top);
+        let number: isize = msg_send![window, windowNumber];
+        let nil: *mut AnyObject = std::ptr::null_mut();
+        let cls = AnyClass::get(c"NSEvent").unwrap();
+        // NSEventTypeMouseMoved = 5
+        let ev: *mut AnyObject = msg_send![cls, mouseEventWithType: 5usize, location: p, modifierFlags: 0usize, timestamp: 0.0f64, windowNumber: number, context: nil, eventNumber: 0isize, clickCount: 0isize, pressure: 0.0f32];
+        let _ = tx.send((class_ok, covered(&*view, ev)));
+    });
+    rx.recv().unwrap_or((false, false))
 }
 
 /// Rounds a page webview's corners so it sits inside the content card, and
@@ -39,6 +151,7 @@ pub fn style_page<R: Runtime>(wv: &Webview<R>) {
             let _: () = msg_send![layer, setMasksToBounds: true];
         }
         attach_rules(view);
+        guard_cursor(view);
     });
 }
 

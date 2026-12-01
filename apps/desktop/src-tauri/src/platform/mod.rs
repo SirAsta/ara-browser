@@ -11,6 +11,10 @@ mod fallback {
     use tauri::{AppHandle, Runtime, Webview};
     pub fn style_page<R: Runtime>(_wv: &Webview<R>) {}
     pub fn bring_to_front<R: Runtime>(_wv: &Webview<R>) {}
+    pub fn guard_webview<R: Runtime>(_wv: &Webview<R>) {}
+    pub fn probe_cursor_guard<R: Runtime>(_wv: &Webview<R>, _x: f64, _y: f64) -> (bool, bool) {
+        (true, true)
+    }
     pub fn update_content_rules<R: Runtime>(_app: &AppHandle<R>) {}
     pub fn rules_ready() -> bool {
         true

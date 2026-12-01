@@ -71,6 +71,7 @@ body,
   border-top: 0.5px solid var(--separator);
 }
 .result {
+  cursor: pointer;
   height: 38px;
   display: flex;
   align-items: center;

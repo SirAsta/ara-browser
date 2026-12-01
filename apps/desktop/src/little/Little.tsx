@@ -26,7 +26,7 @@ export default function Little() {
   });
 
   return (
-    <div class="little drag">
+    <div class="little" data-tauri-drag-region="deep">
       <button class="tool" title="Back" onClick={() => api.littleNav(label, -1)}>
         <Icon name="back" />
       </button>

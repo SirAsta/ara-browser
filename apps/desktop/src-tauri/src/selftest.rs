@@ -136,6 +136,20 @@ pub fn spawn<R: Runtime>(app: AppHandle<R>) {
             actions::open_url(a, "https://www.iana.org/help/example-domains", false, false)
         });
         wait(4000);
+        let (guarded, over_page, over_sidebar) = on_main(&app, |a| {
+            let vp = shared(a).lock().unwrap().viewport;
+            let chrome = a.get_webview(engine::MAIN).expect("chrome webview");
+            let (ok, page) =
+                crate::platform::probe_cursor_guard(&chrome, vp.x + vp.w / 2.0, vp.y + vp.h / 2.0);
+            let (_, side) = crate::platform::probe_cursor_guard(&chrome, 40.0, 300.0);
+            (ok, page, side)
+        });
+        ok &= check(
+            "chrome ignores the mouse over pages (no cursor flicker)",
+            guarded && over_page && !over_sidebar,
+            format!("guarded={guarded} over_page={over_page} over_sidebar={over_sidebar}"),
+        );
+
         on_main(&app, |a| crate::menu::run_action(a, "split"));
         wait(800);
         let visible = on_main(&app, |a| shared(a).lock().unwrap().ws.on_screen().len());
