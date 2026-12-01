@@ -1,0 +1,31 @@
+{
+  "style": "round-outlined-radius-2-stroke-2",
+  "icons": {
+    "back": "IconChevronLeft",
+    "forward": "IconChevronRight",
+    "reload": "IconArrowRotateClockwise",
+    "sidebar": "IconSidebarSimpleLeftWide",
+    "plus": "IconPlusMedium",
+    "x": "IconCrossMedium",
+    "minus": "IconMinusMedium",
+    "chevron": "IconChevronRightMedium",
+    "shield": "IconShieldCheck",
+    "shieldOff": "IconShieldCrossed",
+    "link": "IconChainLink1",
+    "split": "IconLayoutColumn",
+    "volume": "IconVolumeFull",
+    "folder": "IconFolder1",
+    "search": "IconMagnifyingGlass",
+    "globe": "IconGlobe",
+    "arrowUpRight": "IconArrowUpRight",
+    "command": "IconCmd",
+    "little": "IconPictureInPicture",
+    "archive": "IconArchive",
+    "pin": "IconPin",
+    "wand": "IconMagicWand",
+    "sun": "IconSun",
+    "moon": "IconMoon",
+    "layout": "IconBrowserWindow",
+    "check": "IconCheckmark1Medium"
+  }
+}

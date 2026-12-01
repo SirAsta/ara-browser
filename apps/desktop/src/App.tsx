@@ -132,7 +132,7 @@ function Toolbar(props: { needsTraffic: boolean; collapsed: boolean }) {
             setTimeout(() => setCopied(false), 1200);
           }}
         >
-          <Icon name={copied() ? "pin" : "link"} />
+          <Icon name={copied() ? "check" : "link"} />
         </button>
         <button
           class={`tool ${split() ? "on" : ""}`}

@@ -98,4 +98,4 @@ The full product spec is in [`docs/SPEC.md`](docs/SPEC.md). In short:
 
 ## License
 
-Dual-licensed under MIT or Apache-2.0, at your option. The bundled filter lists are © their authors (EasyList, under GPLv3 or CC BY-SA 3.0). Geist is under the SIL Open Font License.
+Dual-licensed under MIT or Apache-2.0, at your option. The bundled filter lists are © their authors (EasyList, under GPLv3 or CC BY-SA 3.0). Geist is under the SIL Open Font License. Icons are from [Central Icons](https://centralicons.com) © iconists, used under the [Central Icons license](https://iconists.co/license). They are not covered by Ara's license and may not be reused as a standalone icon set. Maintainers with a license regenerate them with `scripts/icons/extract.mjs`.
