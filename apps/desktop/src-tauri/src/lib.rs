@@ -1,0 +1,170 @@
+//! The Ara desktop shell: a native window whose chrome is a SolidJS UI and
+//! whose pages are native child webviews driven by the Rust kernel.
+
+mod actions;
+mod commands;
+mod engine;
+mod layout;
+mod little;
+mod menu;
+mod page;
+mod platform;
+mod state;
+
+use std::sync::Mutex;
+use std::time::Duration;
+
+use ara_kernel::Workspace;
+use ara_rules::Rule;
+use ara_shield::Shield;
+use ara_store::Store;
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+
+use crate::state::App;
+
+fn load_state(app: &tauri::AppHandle) -> App {
+    let store = app
+        .path()
+        .app_data_dir()
+        .ok()
+        .and_then(|dir| Store::open(&dir.join("ara.db")).ok());
+    let mut ws = store
+        .as_ref()
+        .and_then(|s| s.load_workspace())
+        .unwrap_or_else(Workspace::new_default);
+    ws.set_now(state::now_ms());
+    // Only what is on screen comes back live; everything else wakes on demand.
+    let on_screen = ws.on_screen();
+    let ids: Vec<_> = ws.tabs.keys().copied().collect();
+    for t in ids {
+        if !on_screen.contains(&t) {
+            ws.mark_sleeping(t);
+        }
+    }
+    let mut shield = Shield::bundled();
+    let mut rules: Vec<Rule> = vec![];
+    if let Some(s) = &store {
+        for h in s.get::<Vec<String>>("shield.relaxed").unwrap_or_default() {
+            shield.relax(&h);
+        }
+        for (host, sels) in s
+            .get::<std::collections::BTreeMap<String, Vec<String>>>("shield.zaps")
+            .unwrap_or_default()
+        {
+            for sel in sels {
+                shield.zap(&host, &sel);
+            }
+        }
+        rules = s.get("rules").unwrap_or_default();
+    }
+    App::new(ws, store, shield, rules)
+}
+
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .menu(|app| menu::build(app))
+        .on_menu_event(|app, event| menu::run_action(app, event.id().as_ref()))
+        .setup(|app| {
+            let handle = app.handle().clone();
+            app.manage(Mutex::new(load_state(&handle)));
+
+            let mut b =
+                WebviewWindowBuilder::new(app, engine::MAIN, WebviewUrl::App("index.html".into()))
+                    .title("Ara")
+                    .inner_size(1280.0, 820.0)
+                    .min_inner_size(640.0, 420.0)
+                    .transparent(true)
+                    .visible(true);
+            #[cfg(target_os = "macos")]
+            {
+                use tauri::utils::config::WindowEffectsConfig;
+                use tauri::window::{Effect, EffectState};
+                b = b
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .hidden_title(true)
+                    .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
+                    .effects(WindowEffectsConfig {
+                        effects: vec![Effect::Sidebar],
+                        state: Some(EffectState::FollowsWindowActiveState),
+                        radius: None,
+                        color: None,
+                        interactive: false,
+                    });
+            }
+            b.build()?;
+            platform::update_content_rules(&handle);
+
+            std::thread::spawn(move || {
+                let mut tick: u64 = 0;
+                loop {
+                    std::thread::sleep(Duration::from_secs(2));
+                    tick += 1;
+                    let h = handle.clone();
+                    let _ = handle.run_on_main_thread(move || actions::housekeeping(&h, tick));
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::state,
+            commands::set_viewport,
+            commands::cmd_query,
+            commands::cmd_run,
+            commands::open_input,
+            commands::close_overlay,
+            commands::open_command_bar,
+            commands::activate,
+            commands::close_tab,
+            commands::reset_tab,
+            commands::rename_tab,
+            commands::move_tab,
+            commands::move_folder,
+            commands::move_tab_to_space,
+            commands::create_folder,
+            commands::rename_folder,
+            commands::delete_folder,
+            commands::toggle_folder,
+            commands::switch_space,
+            commands::step_space,
+            commands::add_space,
+            commands::update_space,
+            commands::remove_space,
+            commands::nav,
+            commands::set_settings,
+            commands::set_focus_mode,
+            commands::split_with,
+            commands::unsplit,
+            commands::restore_archived,
+            commands::clear_today,
+            commands::peek_promote,
+            commands::peek_to_little,
+            commands::shield_relax,
+            commands::shield_zap,
+            commands::little_open,
+            commands::little_navigate,
+            commands::little_promote,
+            commands::little_nav,
+        ])
+        .build(tauri::generate_context!())
+        .expect("failed to build Ara");
+
+    app.run(|handle, event| match event {
+        RunEvent::ExitRequested { .. } | RunEvent::Exit => {
+            if let Some(st) = handle.try_state::<state::Shared>() {
+                let mut s = st.lock().unwrap();
+                s.dirty = true;
+                s.persist();
+            }
+        }
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => {
+            for u in urls {
+                if matches!(u.scheme(), "http" | "https") {
+                    little::open(handle, Some(u.to_string()));
+                }
+            }
+        }
+        _ => {}
+    });
+}

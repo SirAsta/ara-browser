@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "chrome",
+  "description": "Ara's own UI (main chrome, overlay and Little Window chrome). Web pages get no capabilities.",
+  "windows": ["main", "little-*"],
+  "webviews": ["main", "overlay", "little-*"],
+  "local": true,
+  "permissions": ["core:default", "core:window:allow-start-dragging", "clipboard-manager:allow-write-text"]
+}

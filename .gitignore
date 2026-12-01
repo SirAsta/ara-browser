@@ -5,3 +5,5 @@ dist
 .DS_Store
 *.log
 apps/desktop/src-tauri/gen/schemas
+
+apps/desktop/dist

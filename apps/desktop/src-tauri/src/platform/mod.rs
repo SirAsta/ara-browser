@@ -1,0 +1,17 @@
+//! Platform-specific polish. Every function has a no-op fallback so the
+//! shell compiles and runs everywhere.
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::*;
+
+#[cfg(not(target_os = "macos"))]
+mod fallback {
+    use tauri::{AppHandle, Runtime, Webview};
+    pub fn style_page<R: Runtime>(_wv: &Webview<R>) {}
+    pub fn bring_to_front<R: Runtime>(_wv: &Webview<R>) {}
+    pub fn update_content_rules<R: Runtime>(_app: &AppHandle<R>) {}
+}
+#[cfg(not(target_os = "macos"))]
+pub use fallback::*;

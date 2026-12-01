@@ -1,0 +1,38 @@
+[package]
+name = "ara-desktop"
+description = "The Ara Browser desktop shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "ara_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ara"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ara-kernel = { path = "../../../crates/ara-kernel" }
+ara-url = { path = "../../../crates/ara-url" }
+ara-command = { path = "../../../crates/ara-command" }
+ara-rules = { path = "../../../crates/ara-rules" }
+ara-shield = { path = "../../../crates/ara-shield" }
+ara-store = { path = "../../../crates/ara-store" }
+tauri = { version = "2.13", features = ["unstable", "macos-private-api"] }
+tauri-plugin-clipboard-manager = "2"
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-web-kit = "0.3"
+objc2-quartz-core = "0.3"
