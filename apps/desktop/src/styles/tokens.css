@@ -40,7 +40,7 @@
   --r-card: 12px;
   --inset: 6px;
 
-  --sidebar-w: 256px;
+  --sidebar-w: 284px;
   --strip-h: 42px;
   --toolbar-h: 44px;
   /* Sidebar header = card inset + toolbar, so both rows share a center line. */
@@ -87,7 +87,7 @@
 
 [data-compact="true"] {
   --row-h: 28px;
-  --sidebar-w: 236px;
+  --sidebar-w: 264px;
 }
 
 [data-motion="reduce"] {

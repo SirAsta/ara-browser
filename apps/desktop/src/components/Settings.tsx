@@ -4,10 +4,11 @@ import { api, hostOf, native, store, type Placement, type Settings as S, type Th
 import { Favicon } from "./Favicon";
 import { Icon } from "./Icon";
 
-type Section = "general" | "import" | "passwords" | "privacy" | "ai" | "about";
+type Section = "general" | "connections" | "import" | "passwords" | "privacy" | "ai" | "about";
 
 const SECTIONS: [Section, string, string][] = [
   ["general", "General", "settings"],
+  ["connections", "Connections", "github"],
   ["import", "Import", "download"],
   ["passwords", "Passwords", "key"],
   ["privacy", "Privacy & Shield", "shield"],
@@ -114,6 +115,66 @@ function General() {
       <Row title="Reduce motion">
         <Toggle on={s().reduce_motion} onChange={(v) => set({ reduce_motion: v })} />
       </Row>
+    </>
+  );
+}
+
+function Connections() {
+  const gh = () => store.github;
+  const [token, setToken] = createSignal("");
+  const [err, setErr] = createSignal<string | null>(null);
+  const connect = async (t?: string) => {
+    setErr(null);
+    try {
+      await api.githubConnect(t);
+      setToken("");
+    } catch (e) {
+      setErr(String(e));
+    }
+  };
+  return (
+    <>
+      <p class="set-intro">
+        Connect GitHub to see your newest open pull requests at the top of the sidebar — ones you opened, were asked to
+        review, or are mentioned in. Your token is kept in Ara's encrypted vault and is only sent to GitHub.
+      </p>
+      <Row
+        title="GitHub"
+        detail={
+          gh()?.connected
+            ? gh()?.error
+              ? `Connected, but GitHub said: ${gh()!.error}`
+              : `Connected · ${gh()?.prs.length ?? 0} open pull requests`
+            : "Not connected"
+        }
+      >
+        <Show
+          when={gh()?.connected}
+          fallback={
+            <button class="btn primary" onClick={() => connect()}>
+              Use GitHub CLI login
+            </button>
+          }
+        >
+          <button class="btn" onClick={() => api.githubRefresh()}>
+            Refresh
+          </button>
+          <button class="btn" onClick={() => api.githubDisconnect()}>
+            Disconnect
+          </button>
+        </Show>
+      </Row>
+      <Show when={!gh()?.connected}>
+        <Row title="Or paste a token" detail="A fine-grained token with read access to pull requests works.">
+          <input class="set-input" type="password" placeholder="ghp_… or github_pat_…" value={token()} onInput={(e) => setToken(e.currentTarget.value)} />
+          <button class="btn primary" disabled={!token().trim()} onClick={() => connect(token())}>
+            Connect
+          </button>
+        </Row>
+      </Show>
+      <Show when={err()}>
+        <div class="set-note">{err()}</div>
+      </Show>
     </>
   );
 }
@@ -328,6 +389,9 @@ export function SettingsPage() {
         <h3>{SECTIONS.find((s) => s[0] === section())![1]}</h3>
         <Show when={section() === "general"}>
           <General />
+        </Show>
+        <Show when={section() === "connections"}>
+          <Connections />
         </Show>
         <Show when={section() === "import"}>
           <Import />

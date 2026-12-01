@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { activeSpace, api, findTab, hostOf, native, NEW_TAB_URL, searchPlaceholder, SETTINGS_URL, store, type UiNode, type UiTab } from "./api";
+import { activeSpace, api, findTab, hostOf, native, NEW_TAB_URL, niceTitle, searchPlaceholder, SETTINGS_URL, store, type UiNode, type UiTab } from "./api";
 import { endDrag, startDrag } from "./dnd";
 import { Favicon } from "./components/Favicon";
 import { Icon } from "./components/Icon";
@@ -147,7 +147,7 @@ function Strip() {
               }}
             >
               <Favicon url={t.url} src={t.favicon} />
-              <span class="title">{t.title || hostOf(t.url)}</span>
+              <span class="title">{niceTitle(t)}</span>
               <button
                 class="x"
                 onClick={(e) => {

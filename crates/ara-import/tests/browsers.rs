@@ -25,3 +25,26 @@ fn parses_applescript_tab_lines() {
     );
     assert!(!tabs[1].pinned);
 }
+
+#[test]
+fn tabs_script_uses_real_tab_characters() {
+    // Inside `tell application "Dia"`, the word `tab` names Dia's tab class.
+    let s = tabs_script("Dia", true);
+    assert!(!s.contains("& tab &"));
+    assert!(s.contains("character id 9"));
+}
+
+#[test]
+fn repairs_urls_glued_to_titles_by_the_old_import() {
+    let cases = [
+        ("https://www.adafruit.com/order_historytabOrder%20History%20:%20Adafruit%20Industriestabfalse", Some("https://www.adafruit.com/order_history")),
+        ("https://aside.com/tabAside%2520%7C%2520The%2520browsertabtrue", Some("https://aside.com/")),
+        ("https://github.com/acme/app/pull/5tabAdd commerce flowtabfalse", Some("https://github.com/acme/app/pull/5")),
+        ("https://app.soxton.ai/companytabSoxtontabfalse", Some("https://app.soxton.ai/company")),
+        ("https://example.com/settings/tabs/general", None),
+        ("https://example.com/", None),
+    ];
+    for (input, want) in cases {
+        assert_eq!(repair_glued_url(input).as_deref(), want, "{input}");
+    }
+}

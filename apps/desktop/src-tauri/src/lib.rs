@@ -4,6 +4,7 @@
 mod actions;
 mod commands;
 mod engine;
+mod github;
 mod import;
 mod layout;
 mod little;
@@ -99,6 +100,11 @@ pub fn run() {
             if trace {
                 eprintln!("trace: state loaded {} ms", since());
             }
+            {
+                let h = handle.clone();
+                std::thread::spawn(move || import::repair_after_load(&h));
+            }
+            github::start_polling(&handle);
 
             #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
             let mut b =
@@ -192,6 +198,9 @@ pub fn run() {
             commands::cancel_prerender,
             commands::warm,
             commands::import_browser,
+            commands::github_connect,
+            commands::github_disconnect,
+            commands::github_refresh,
             commands::prewarm,
             commands::open_settings,
             commands::delete_password,

@@ -120,3 +120,34 @@ fn reads_bookmarks_tree() {
         _ => panic!(),
     }
 }
+
+#[test]
+fn reads_favicons_for_pages_largest_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Favicons");
+    let c = Connection::open(&path).unwrap();
+    c.execute_batch(
+        "CREATE TABLE icon_mapping (page_url TEXT, icon_id INTEGER);
+         CREATE TABLE favicon_bitmaps (icon_id INTEGER, image_data BLOB, width INTEGER);
+         INSERT INTO icon_mapping VALUES ('https://a.com/page', 1);
+         INSERT INTO favicon_bitmaps VALUES (1, x'89504E47AA', 16);
+         INSERT INTO favicon_bitmaps VALUES (1, x'89504E47BB', 32);",
+    )
+    .unwrap();
+    drop(c);
+    let icons = read_favicons(
+        &path,
+        &[
+            "https://a.com/page".to_string(),
+            "https://none.com/".to_string(),
+        ],
+    )
+    .unwrap();
+    assert_eq!(icons.len(), 1);
+    assert!(icons["https://a.com/page"].starts_with("data:image/png;base64,"));
+    assert!(
+        icons["https://a.com/page"].ends_with("iVBOR7s="),
+        "{}",
+        icons["https://a.com/page"]
+    );
+}

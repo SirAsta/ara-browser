@@ -285,6 +285,30 @@ pub fn has_ai_key(app: AppHandle<R>, provider: String) -> bool {
         .is_some_and(|v| !v.find(&format!("ara://ai/{provider}")).is_empty())
 }
 
+/// Connects GitHub with a pasted token, or the GitHub CLI's login when `token` is empty.
+#[tauri::command]
+pub fn github_connect(app: AppHandle<R>, token: Option<String>) -> Result<(), String> {
+    let t = match token.filter(|t| !t.trim().is_empty()) {
+        Some(t) => t,
+        None => crate::github::token_from_cli()
+            .ok_or("GitHub CLI isn't signed in. Paste a token instead.")?,
+    };
+    crate::github::set_token(&app, Some(&t));
+    crate::github::refresh(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn github_disconnect(app: AppHandle<R>) {
+    crate::github::set_token(&app, None);
+    crate::github::refresh(&app);
+}
+
+#[tauri::command]
+pub fn github_refresh(app: AppHandle<R>) {
+    crate::github::refresh(&app);
+}
+
 #[tauri::command]
 pub fn import_browser(app: AppHandle<R>, browser: String) {
     crate::import::start(&app, &browser);

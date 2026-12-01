@@ -81,7 +81,18 @@ export interface LoadTiming {
   load_ms: number;
 }
 
+export interface Pr {
+  title: string;
+  url: string;
+  repo: string;
+  number: number;
+  author: string;
+  draft: boolean;
+  updated: string;
+}
+
 export interface Payload {
+  github?: { connected: boolean; error: string | null; prs: Pr[] };
   load?: LoadTiming | null;
   state: UiState;
   overlay: Overlay;
@@ -197,6 +208,10 @@ export const api = {
   closeOverlay: () => invoke("close_overlay"),
   newTab: () => invoke("new_tab"),
   openSettings: () => invoke("open_settings"),
+  githubConnect: (token?: string) => invoke("github_connect", { token: token ?? null }),
+  githubDisconnect: () => invoke("github_disconnect"),
+  githubRefresh: () => invoke("github_refresh"),
+  openUrl: (url: string) => invoke("cmd_run", { item: { kind: "navigate", url }, replace: false }),
   passwords: () => invoke<{ origin: string; username: string; updated_ms: number }[]>("passwords"),
   deletePassword: (origin: string, username: string) => invoke("delete_password", { origin, username }),
   relaxedSites: () => invoke<string[]>("relaxed_sites"),
@@ -301,4 +316,28 @@ export function prerenderSoon(items: CmdItem[]) {
   // Follows each keystroke (coalescing very fast typing); the hidden page is
   // reused, so each step is just a navigation on a warm connection.
   prerenderTimer = window.setTimeout(() => api.prerender(top.url), 40);
+}
+
+const PR_RE = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/;
+
+/** "owner/repo" and number when `url` is a GitHub pull request. */
+export function prOf(url: string): { repo: string; number: number } | null {
+  const m = PR_RE.exec(url);
+  return m ? { repo: `${m[1]}/${m[2]}`, number: Number(m[3]) } : null;
+}
+
+/** A tab's label: its title, or a tidy host name instead of a raw URL. */
+export function niceTitle(t: { title: string; url: string }): string {
+  if (t.title && t.title !== t.url) return t.title;
+  const pr = prOf(t.url);
+  if (pr) return `${pr.repo} #${pr.number}`;
+  try {
+    const u = new URL(t.url);
+    if (!/^https?:$/.test(u.protocol)) return t.url;
+    const host = u.hostname.replace(/^www\./, "");
+    const first = u.pathname.split("/").filter(Boolean)[0];
+    return first && first.length < 24 ? `${host}/${first}` : host;
+  } catch {
+    return t.url;
+  }
 }

@@ -287,3 +287,33 @@ pub fn parse_bookmarks(json: &str) -> Result<Vec<Bookmark>, ImportError> {
     }
     Ok(out)
 }
+
+/// Site icons for `page_urls`, as PNG data URLs, from a Chromium `Favicons`
+/// file. Prefers 32–64px bitmaps, then the largest.
+pub fn read_favicons(
+    path: &Path,
+    page_urls: &[String],
+) -> Result<std::collections::HashMap<String, String>, ImportError> {
+    use base64::Engine as _;
+    let c = open_ro(path)?;
+    let mut stmt = c.prepare(
+        "SELECT b.image_data FROM icon_mapping m JOIN favicon_bitmaps b ON b.icon_id = m.icon_id
+         WHERE m.page_url = ?1
+         ORDER BY CASE WHEN b.width BETWEEN 32 AND 64 THEN 0 ELSE 1 END, b.width DESC LIMIT 1",
+    )?;
+    let mut out = std::collections::HashMap::new();
+    for url in page_urls {
+        if let Ok(bytes) = stmt.query_row([url], |r| r.get::<_, Vec<u8>>(0)) {
+            if !bytes.is_empty() {
+                out.insert(
+                    url.clone(),
+                    format!(
+                        "data:image/png;base64,{}",
+                        base64::engine::general_purpose::STANDARD.encode(bytes)
+                    ),
+                );
+            }
+        }
+    }
+    Ok(out)
+}

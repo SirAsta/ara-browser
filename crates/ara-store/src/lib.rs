@@ -136,13 +136,14 @@ impl Store {
         Ok(())
     }
 
-    /// Merges visits imported from another browser.
+    /// Merges visits imported from another browser. Idempotent: importing
+    /// the same history twice keeps the larger count rather than doubling.
     pub fn add_visits(&self, rows: &[HistoryRow]) -> Result<(), StoreError> {
         let tx = self.conn.unchecked_transaction()?;
         {
             let mut stmt = tx.prepare(
                 "INSERT INTO history (url, title, visits, last_ms) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(url) DO UPDATE SET visits = visits + excluded.visits, last_ms = MAX(last_ms, excluded.last_ms),
+                 ON CONFLICT(url) DO UPDATE SET visits = MAX(visits, excluded.visits), last_ms = MAX(last_ms, excluded.last_ms),
                    title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END",
             )?;
             for r in rows {

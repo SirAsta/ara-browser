@@ -58,6 +58,9 @@ pub struct App {
     pub prerender: Option<Prerender>,
     /// Sleeping tabs the pointer is resting on; their pages load in the background.
     pub warm: HashSet<TabId>,
+    pub github_connected: bool,
+    pub github_error: Option<String>,
+    pub prs: Vec<crate::github::Pr>,
 }
 
 /// A hidden page loaded under a reserved tab id while the user types, so
@@ -121,6 +124,9 @@ impl App {
             chrome_ready_ms: None,
             prerender: None,
             warm: HashSet::new(),
+            github_connected: false,
+            github_error: None,
+            prs: Vec::new(),
         }
     }
 

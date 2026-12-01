@@ -39,6 +39,10 @@
     "download": "IconArrowDownCircle",
     "palette": "IconColorPalette",
     "user": "IconUser",
-    "trash": "IconTrashCan"
+    "trash": "IconTrashCan",
+    "github": "IconGithub",
+    "pr": "IconPullRequest",
+    "prDraft": "IconPullRequestSimple",
+    "merged": "IconMerged"
   }
 }

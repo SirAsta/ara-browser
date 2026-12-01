@@ -1317,3 +1317,35 @@ button,
 .btn:disabled {
   opacity: 0.5;
 }
+
+/* ---------- Pull requests ------------------------------------------------ */
+
+.row.pr .pr-open {
+  color: #1a7f37;
+}
+.row.pr .pr-draft {
+  color: var(--text-2);
+}
+[data-theme="dark"] .row.pr .pr-open {
+  color: #3fb950;
+}
+.row.pr .title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.pr-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pr-sub {
+  flex: none;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.sidebar > .favorites {
+  flex: none;
+  padding-bottom: 8px;
+}

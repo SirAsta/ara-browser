@@ -69,6 +69,9 @@ fn add_bookmarks(
     for node in nodes {
         match node {
             Bookmark::Link { name, url } => {
+                if ws.tabs.values().any(|t| &t.url == url) {
+                    continue;
+                }
                 let id = ws.open_tab_in(space, url, Zone::Pinned(parent), false);
                 if !name.is_empty() {
                     ws.update_tab(
@@ -207,7 +210,19 @@ fn run<R: Runtime>(app: &AppHandle<R>, b: &'static Browser) -> Summary {
             0
         } else {
             let space = s.ws.active_space;
-            let f = s.ws.create_folder(space, None, &folder_name);
+            // Re-imports reuse the folder instead of making another.
+            let f = s
+                .ws
+                .space(space)
+                .and_then(|sp| {
+                    sp.pinned.iter().find_map(|n| match n {
+                        ara_kernel::PinnedNode::Folder { id, name, .. } if *name == folder_name => {
+                            Some(*id)
+                        }
+                        _ => None,
+                    })
+                })
+                .unwrap_or_else(|| s.ws.create_folder(space, None, &folder_name));
             add_bookmarks(&mut s.ws, &bookmarks, Some(f))
         };
         let (mut nt, mut np) = (0, 0);
@@ -240,8 +255,95 @@ fn run<R: Runtime>(app: &AppHandle<R>, b: &'static Browser) -> Summary {
     sum.tabs = nt;
     sum.pinned = np;
 
+    // The other browser's own icons, so every imported tab shows one at once.
+    if let Some(p) = snapshot(&profile.join("Favicons"), &tmp) {
+        apply_favicons(app, &p);
+    }
+
     let _ = std::fs::remove_dir_all(&tmp);
     let h = app.clone();
     let _ = app.run_on_main_thread(move || actions::refresh(&h));
     sum
+}
+
+/// Gives tabs without a real icon the one the other browser cached for them.
+fn apply_favicons<R: Runtime>(app: &AppHandle<R>, favicons_db: &Path) {
+    let urls: Vec<String> = {
+        let st = shared(app);
+        let s = st.lock().unwrap();
+        s.ws.tabs
+            .values()
+            .filter(|t| {
+                t.url.starts_with("http")
+                    && t.favicon
+                        .as_deref()
+                        .is_none_or(|f| f.ends_with("/favicon.ico"))
+            })
+            .map(|t| t.url.clone())
+            .collect()
+    };
+    let Ok(icons) = chromium::read_favicons(favicons_db, &urls) else {
+        return;
+    };
+    let st = shared(app);
+    let mut s = st.lock().unwrap();
+    let ids: Vec<(ara_kernel::TabId, String)> =
+        s.ws.tabs.values().map(|t| (t.id, t.url.clone())).collect();
+    for (id, url) in ids {
+        if let Some(icon) = icons.get(&url) {
+            s.ws.update_tab(
+                id,
+                ara_kernel::TabUpdate {
+                    favicon: Some(icon.clone()),
+                    ..Default::default()
+                },
+            );
+            if let Some(h) = url::Url::parse(&url).ok().and_then(|u| {
+                u.host_str()
+                    .map(|h| h.trim_start_matches("www.").to_string())
+            }) {
+                s.favicons.entry(h).or_insert_with(|| icon.clone());
+            }
+        }
+    }
+    s.dirty = true;
+}
+
+/// One-time cleanup for data from the first importer, which glued titles onto
+/// URLs. Fixes the URLs, forgets the "Page not found" titles they produced,
+/// and backfills icons from Dia when it's installed.
+pub fn repair_after_load<R: Runtime>(app: &AppHandle<R>) {
+    let fixed = {
+        let st = shared(app);
+        let mut s = st.lock().unwrap();
+        let broken: Vec<(ara_kernel::TabId, String)> =
+            s.ws.tabs
+                .values()
+                .filter_map(|t| ara_import::browsers::repair_glued_url(&t.url).map(|u| (t.id, u)))
+                .collect();
+        for (id, url) in &broken {
+            if let Some(t) = s.ws.tabs.get_mut(id) {
+                t.url = url.clone();
+                t.title.clear();
+                t.favicon = None;
+                if t.home_url.is_some() {
+                    t.home_url = Some(url.clone());
+                }
+                t.state = TabState::Sleeping;
+            }
+        }
+        if !broken.is_empty() {
+            s.dirty = true;
+        }
+        broken.len()
+    };
+    let dia_icons = home().join("Library/Application Support/Dia/User Data/Default/Favicons");
+    if fixed > 0 && dia_icons.exists() {
+        let tmp = std::env::temp_dir().join(format!("ara-repair-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&tmp);
+        if let Some(p) = snapshot(&dia_icons, &tmp) {
+            apply_favicons(app, &p);
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

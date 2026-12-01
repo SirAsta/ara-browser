@@ -103,7 +103,10 @@ fn history_records_merges_and_ranks() {
     let top = s.top_history(10);
     assert_eq!(top[0].url, "https://b.com/");
     let a = top.iter().find(|h| h.url == "https://a.com/").unwrap();
-    assert_eq!(a.visits, 3);
+    assert_eq!(
+        a.visits, 2,
+        "re-importing keeps the larger count instead of adding"
+    );
     assert_eq!(
         a.title, "A page",
         "an empty imported title doesn't erase a real one"

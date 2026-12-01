@@ -72,25 +72,31 @@ unsafe fn covered(this: &AnyObject, event: *mut AnyObject) -> bool {
     false
 }
 
-unsafe extern "C-unwind" fn guarded_mouse_moved(
-    this: &AnyObject,
-    _sel: Sel,
-    event: *mut AnyObject,
-) {
-    if covered(this, event) {
-        return;
-    }
-    if let Some(Some((_, sup))) = GUARDED.get() {
-        let sup = &*(*sup as *const AnyClass);
-        let _: () = msg_send![super(this, sup), mouseMoved: event];
-    }
+/// Forwards a mouse/cursor event to WKWebView unless another view covers
+/// this one at the pointer.
+macro_rules! guarded {
+    ($name:ident, $sel:ident) => {
+        unsafe extern "C-unwind" fn $name(this: &AnyObject, _sel: Sel, event: *mut AnyObject) {
+            if covered(this, event) {
+                return;
+            }
+            if let Some(Some((_, sup))) = GUARDED.get() {
+                let sup = &*(*sup as *const AnyClass);
+                let _: () = msg_send![super(this, sup), $sel: event];
+            }
+        }
+    };
 }
+guarded!(guarded_mouse_moved, mouseMoved);
+guarded!(guarded_cursor_update, cursorUpdate);
+guarded!(guarded_mouse_entered, mouseEntered);
+guarded!(guarded_mouse_exited, mouseExited);
 
-/// Stacked WKWebViews all receive mouse-moved events from their tracking
-/// areas, so a webview *under* a page (Ara's chrome) keeps resetting the
-/// cursor the page set, which makes it flicker. This adds a `mouseMoved:`
-/// override to wry's webview class that drops the event while the view is
-/// covered at the pointer. The class is patched once, in place.
+/// Stacked WKWebViews all get mouse-moved, cursor-update and enter/exit
+/// events from their tracking areas, so a webview *under* a page (Ara's
+/// chrome) keeps resetting the cursor the page set, which makes it flicker.
+/// This adds overrides to wry's webview class that drop those events while
+/// the view is covered at the pointer. The class is patched once, in place.
 pub unsafe fn guard_cursor(view: *mut AnyObject) {
     if view.is_null() {
         return;
@@ -98,16 +104,20 @@ pub unsafe fn guard_cursor(view: *mut AnyObject) {
     let cls: &AnyClass = (*view).class();
     GUARDED.get_or_init(|| {
         let sup = cls.superclass()?;
-        let imp: objc2::runtime::Imp = std::mem::transmute(
-            guarded_mouse_moved as unsafe extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject),
-        );
-        let added = objc2::ffi::class_addMethod(
-            cls as *const AnyClass as *mut AnyClass,
-            sel!(mouseMoved:),
-            imp,
-            c"v@:@".as_ptr(),
-        );
-        added.as_bool().then_some((
+        let target = cls as *const AnyClass as *mut AnyClass;
+        type Handler = unsafe extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject);
+        let methods: [(Sel, Handler); 4] = [
+            (sel!(mouseMoved:), guarded_mouse_moved),
+            (sel!(cursorUpdate:), guarded_cursor_update),
+            (sel!(mouseEntered:), guarded_mouse_entered),
+            (sel!(mouseExited:), guarded_mouse_exited),
+        ];
+        let mut ok = true;
+        for (sel, f) in methods {
+            let imp: objc2::runtime::Imp = std::mem::transmute(f);
+            ok &= objc2::ffi::class_addMethod(target, sel, imp, c"v@:@".as_ptr()).as_bool();
+        }
+        ok.then_some((
             cls as *const AnyClass as usize,
             sup as *const AnyClass as usize,
         ))

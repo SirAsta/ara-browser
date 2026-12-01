@@ -1,5 +1,5 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
-import { activeSpace, api, NEW_TAB_URL, store, type UiNode, type UiTab } from "../api";
+import { activeSpace, api, NEW_TAB_URL, niceTitle, prOf, store, type UiNode, type UiTab } from "../api";
 import { dropInto, endDrag, hover, spotFor, startDrag } from "../dnd";
 import { Favicon } from "./Favicon";
 import { Icon } from "./Icon";
@@ -73,7 +73,7 @@ export function TabRow(props: {
         <Favicon url={props.tab.url} src={props.tab.favicon} />
       </Show>
       <span class="title">
-        <Show when={editing()} fallback={props.tab.title || props.tab.url}>
+        <Show when={editing()} fallback={niceTitle(props.tab)}>
           <InlineEdit
             value={props.tab.title}
             onDone={(v) => {
@@ -161,8 +161,10 @@ function FolderRow(props: { node: Extract<UiNode, { kind: "folder" }>; parent: n
 }
 
 function PinnedList(props: { nodes: UiNode[]; parent: number | null }) {
+  // Pull request links live in the Pull Requests section instead.
+  const nodes = () => props.nodes.filter((n) => n.kind === "folder" || !prOf(n.url));
   return (
-    <For each={props.nodes}>
+    <For each={nodes()}>
       {(n, i) =>
         n.kind === "folder" ? (
           <FolderRow node={n} parent={props.parent} index={i()} />
@@ -223,6 +225,75 @@ function Section(props: { label: string; children?: JSX.Element; onDrop?: () => 
       <span class="spacer" />
       {props.children}
     </div>
+  );
+}
+
+function allTabs(nodes: UiNode[], out: UiTab[] = []): UiTab[] {
+  for (const n of nodes) {
+    if (n.kind === "tab") out.push(n);
+    else allTabs(n.children, out);
+  }
+  return out;
+}
+
+/** Newest pull requests from GitHub, plus any PR tabs you have open. */
+function PullRequests() {
+  const [all, setAll] = createSignal(false);
+  const items = () => {
+    const sp = activeSpace();
+    const tabs = [...(sp?.today ?? []), ...allTabs(sp?.pinned ?? [])].filter((t) => prOf(t.url));
+    const byUrl = new Map(tabs.map((t) => [t.url.split("#")[0].split("?")[0], t] as const));
+    const fromApi = (store.github?.prs ?? []).map((p) => ({ url: p.url, title: p.title, sub: `${p.repo} #${p.number}`, draft: p.draft, tab: byUrl.get(p.url) }));
+    const seen = new Set(fromApi.map((p) => p.url));
+    const fromTabs = tabs
+      .filter((t) => !seen.has(t.url.split("#")[0].split("?")[0]))
+      .map((t) => {
+        const pr = prOf(t.url)!;
+        return { url: t.url, title: t.title && t.title !== t.url ? t.title.replace(/ · .*$/, "").replace(/ by .*$/, "") : `${pr.repo} #${pr.number}`, sub: `${pr.repo} #${pr.number}`, draft: false, tab: t };
+      });
+    return [...fromApi, ...fromTabs];
+  };
+  const shown = () => (all() ? items() : items().slice(0, 5));
+  return (
+    <Show when={items().length || store.github?.connected}>
+      <div class="group">
+        <div class="section">
+          Pull Requests
+          <span class="spacer" />
+          <Show when={items().length > 5}>
+            <button class="mini" onClick={() => setAll(!all())}>
+              {all() ? "Less" : `All ${items().length}`}
+            </button>
+          </Show>
+          <Show when={store.github?.connected}>
+            <button class="mini" onClick={() => api.githubRefresh()}>
+              Refresh
+            </button>
+          </Show>
+        </div>
+        <Show when={items().length} fallback={<div class="row muted"><Icon name="github" /><span class="title">No open pull requests</span></div>}>
+          <For each={shown()}>
+            {(p) => (
+              <div
+                class={`row pr ${p.tab && store.state.active_tab === p.tab.id ? "active" : ""}`}
+                title={`${p.title}\n${p.sub}`}
+                onMouseDown={(e) => {
+                  if (e.button !== 0) return;
+                  if (p.tab) api.activate(p.tab.id);
+                  else api.openUrl(p.url);
+                }}
+              >
+                <Icon name={p.draft ? "prDraft" : "pr"} class={p.draft ? "pr-draft" : "pr-open"} />
+                <span class="title">
+                  <span class="pr-title">{p.title}</span>
+                  <span class="pr-sub">#{p.sub.split("#")[1]}</span>
+                </span>
+              </div>
+            )}
+          </For>
+        </Show>
+      </div>
+    </Show>
   );
 }
 
@@ -293,8 +364,9 @@ export function Sidebar(props: { onNewSpace: () => void }) {
   return (
     <aside class="sidebar" onWheel={onWheel}>
       <div class="side-head" data-tauri-drag-region="deep" />
+      <Favorites />
       <div class="side-scroll">
-        <Favorites />
+        <PullRequests />
         <div class="group">
           <Section label="Bookmarks" onDrop={() => dropInto({ zone: "pinned", folder: null }, 1e9)}>
             <button class="mini" onClick={() => api.createFolder(null, "New Folder")}>
@@ -333,7 +405,7 @@ export function Sidebar(props: { onNewSpace: () => void }) {
             <span class="title">New Tab</span>
             <span class="kbd">⌘T</span>
           </div>
-          <For each={space()?.today ?? []}>{(t, i) => <TabRow tab={t} zone="today" index={i()} />}</For>
+          <For each={(space()?.today ?? []).filter((t) => !prOf(t.url))}>{(t, i) => <TabRow tab={t} zone="today" index={i()} />}</For>
         </div>
       </div>
       <SpaceSwitcher onNew={props.onNewSpace} />

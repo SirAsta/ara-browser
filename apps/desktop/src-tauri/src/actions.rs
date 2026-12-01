@@ -25,8 +25,16 @@ struct ShieldInfo {
 }
 
 #[derive(Serialize)]
+struct GithubInfo<'a> {
+    connected: bool,
+    error: Option<&'a str>,
+    prs: &'a [crate::github::Pr],
+}
+
+#[derive(Serialize)]
 struct Payload<'a> {
     load: Option<crate::state::LoadTiming>,
+    github: GithubInfo<'a>,
     state: UiState,
     overlay: &'a Overlay,
     focus_mode: bool,
@@ -163,6 +171,11 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
         fill_default_favicons(&mut s);
         let load = s.ws.active_tab().and_then(|t| s.loads.get(&t).copied());
         let payload = serde_json::to_string(&Payload {
+            github: GithubInfo {
+                connected: s.github_connected,
+                error: s.github_error.as_deref(),
+                prs: &s.prs,
+            },
             load,
             state: s.ws.snapshot(),
             overlay: &s.overlay,
