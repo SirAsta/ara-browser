@@ -22,6 +22,7 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, url: Option<String>) {
         s.little_seq += 1;
         format!("little-{}", s.little_seq)
     };
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut b = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html#little".into()))
         .title("Ara")
         .inner_size(540.0, 720.0)

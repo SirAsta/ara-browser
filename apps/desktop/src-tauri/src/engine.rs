@@ -42,6 +42,7 @@ pub fn tab_of_label(label: &str) -> Option<TabId> {
 }
 
 /// A stable 16-byte WebKit data-store id derived from a profile's key.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub fn store_id(data_key: &str) -> [u8; 16] {
     fn fnv(seed: u64, s: &str) -> u64 {
         let mut h = seed;
