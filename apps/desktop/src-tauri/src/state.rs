@@ -52,6 +52,8 @@ pub struct App {
     pub loads: HashMap<TabId, LoadTiming>,
     /// Where page previews for the New Tab page are kept.
     pub thumbs_dir: Option<std::path::PathBuf>,
+    /// Milliseconds from process start until the chrome first laid itself out.
+    pub chrome_ready_ms: Option<u64>,
 }
 
 /// How long a page took to load, for the toolbar readout and benchmarks.
@@ -97,6 +99,7 @@ impl App {
             nav_start: HashMap::new(),
             loads: HashMap::new(),
             thumbs_dir: None,
+            chrome_ready_ms: None,
         }
     }
 

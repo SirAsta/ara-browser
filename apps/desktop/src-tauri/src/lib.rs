@@ -77,7 +77,11 @@ fn load_state(app: &tauri::AppHandle) -> App {
     app
 }
 
+/// When the process started, for startup timing.
+pub static BOOT: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
 pub fn run() {
+    BOOT.get_or_init(std::time::Instant::now);
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .menu(menu::build)
@@ -142,6 +146,9 @@ pub fn run() {
             }
             if std::env::var_os("ARA_SELFTEST").is_some() {
                 selftest::spawn(handle.clone());
+            }
+            if std::env::var_os("ARA_BENCH").is_some() {
+                selftest::spawn_bench(handle.clone());
             }
             if let Ok(urls) = std::env::var("ARA_PERF_URLS") {
                 selftest::spawn_perf(handle.clone(), urls);

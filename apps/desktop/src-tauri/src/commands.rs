@@ -33,6 +33,9 @@ pub fn set_viewport(app: AppHandle<R>, rect: Rect, window: Rect) {
         }
         s.viewport = rect;
         s.window = window;
+        if s.chrome_ready_ms.is_none() {
+            s.chrome_ready_ms = crate::BOOT.get().map(|b| b.elapsed().as_millis() as u64);
+        }
     }
     actions::refresh(&app);
 }

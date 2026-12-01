@@ -76,20 +76,19 @@ The user picks where tabs live: **Left** (default), **Right**, **Top**, or **Bot
 - **Top and Bottom** use a horizontal strip. Favorites become icon tiles at the start of the strip, followed by pinned tabs as compact icons, then Today tabs as chips. Folders become dropdown chips. On Bottom, the toolbar sits under the content, right above the tab strip.
 - **Autohide/Focus** works in every placement: the strip or sidebar slides in from its own edge on hover or hotkey.
 
-## Visual direction (user request: Dia + Aside)
+## Visual direction
 
-> **Update (2026-12-01):** the user supplied an Aside reference design. The chrome moved to a neutral palette (#F5F5F5 backdrop, #090B0C text, #737373 muted), Geist, superellipse corners, inset Favorites tiles, muted inactive Today rows, and a new tab page with a floating search field and "Jump back in" cards. Aside's AI surfaces (Ask toggle, Chats, Agent tabs, model picker) were left out per the spec. The default search is Google.
+The chrome follows a reference design the user supplied:
 
-Reference shots are in `docs/design/reference/`.
-
-- **Window**: a tinted, translucent backdrop (vibrancy) fills the window. Page content sits on a raised, rounded card: about a 10px radius, a hairline border, a soft shadow, and an inset of about 6px from the window edges and the sidebar. The chrome is the backdrop, and the web page is the card.
-- **Palette**: a warm off-white light theme (Dia cream, about `#F7F5F0` with a hint of the Space accent wash), and a deep, warm-neutral dark theme. Each Space tints the backdrop slightly (Aside's sky, Dia's sunlight).
-- **Sidebar**: a 3-column Favorites grid of soft rounded tiles. Section labels are small, muted and sentence-case ("Pinned", "Today"). Rows are 13px system font with a 16px favicon and roomy line height. The selected row is a white pill with a subtle shadow, and there are no heavy highlights.
-- **Toolbar**: inside the top of the content card, with back, forward and reload, then the URL shown as quiet text ("Search or type a URL"). The sidebar toggle sits next to the traffic lights.
-- **Command Bar**: a centered floating card with a large input and grouped results, plus key hints (`Tab` to search a site).
-- **Type**: the system UI font everywhere. A single serif display face (Instrument Serif, OFL) is used only for empty states and onboarding, the way Dia does it.
-- **Motion**: short spring-like easing of 150–220ms. Nothing animates at idle.
-- **Not adopted**: Dia's and Aside's AI-first surfaces (chat panes, "Ask anything" new tab). Ara's new tab is the Command Bar.
+- **Window**: a translucent, neutral window (`#F5F5F5`-based, with the desktop showing through) and a soft wash of the current Space's color.
+- **Content card**: the page sits on a white card flush with the window, with matching 16pt corners and a hairline ring.
+- **Type and color**: Geist throughout. Text is `#090B0C`, muted text and icons are `#737373`, and toolbar icons are 50% ink.
+- **Icons**: Central Icons, round outlined, 3px radius, 2px stroke.
+- **Sidebar**: 256pt wide. It has a 42pt header row shared with the traffic lights and the toolbar, and a 3-column grid of inset Favorites tiles. The sections are "Bookmarks" and "Tabs". Rows are 32pt with 4pt gaps, and inactive tabs stay muted until active.
+- **Toolbar**: back, forward and reload, then a search-icon address with a hairline divider, a load-time readout, and one action on the right.
+- **New Tab page**: a built-in tab with a centered mark and a floating search field that has a Web/Tabs switch. Below it are Space, Shield and search-engine chips, and Recent cards with page previews.
+- **Not adopted**: AI-first surfaces such as chat panes, "Ask" modes and agent lists. AI stays off by default per the spec.
+- **Default search**: Google.
 
 ## Settled after builder check
 

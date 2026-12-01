@@ -58,6 +58,106 @@ pub fn spawn_perf<R: Runtime>(app: AppHandle<R>, urls: String) {
     });
 }
 
+/// Sites used by `ARA_BENCH`: a mix of light and heavy real pages.
+const BENCH_SITES: &[&str] = &[
+    "https://example.com/",
+    "https://en.wikipedia.org/wiki/Web_browser",
+    "https://news.ycombinator.com/",
+    "https://github.com/rust-lang/rust",
+    "https://developer.mozilla.org/en-US/docs/Web/CSS",
+    "https://www.bbc.com/news",
+    "https://www.theverge.com/",
+    "https://www.reddit.com/r/rust/",
+    "https://www.nytimes.com/",
+    "https://www.youtube.com/",
+];
+
+/// `ARA_BENCH=1` measures startup, New Tab, tab switching and real page
+/// loads in the running app, prints a Markdown report, and quits.
+pub fn spawn_bench<R: Runtime>(app: AppHandle<R>) {
+    std::thread::spawn(move || {
+        let wait = |ms: u64| std::thread::sleep(Duration::from_millis(ms));
+        let mut waited = 0;
+        while on_main(&app, |a| shared(a).lock().unwrap().chrome_ready_ms.is_none()) && waited < 20_000 {
+            wait(20);
+            waited += 20;
+        }
+        let ready = on_main(&app, |a| shared(a).lock().unwrap().chrome_ready_ms).unwrap_or(0);
+        wait(1500);
+
+        let ntp_us = on_main(&app, |a| {
+            let t = std::time::Instant::now();
+            actions::new_tab(a);
+            t.elapsed().as_micros()
+        });
+
+        let mut rows = vec![];
+        let mut loaded = vec![];
+        for url in BENCH_SITES {
+            let u = url.to_string();
+            let tab = on_main(&app, move |a| {
+                actions::open_url(a, &u, false, false);
+                shared(a).lock().unwrap().ws.active_tab()
+            });
+            let Some(tab) = tab else { continue };
+            let mut t = 0;
+            let timing = loop {
+                let got = on_main(&app, move |a| shared(a).lock().unwrap().loads.get(&tab).copied());
+                if let Some(l) = got.filter(|l| l.load_ms > 0) {
+                    break Some(l);
+                }
+                if t > 20_000 {
+                    break got;
+                }
+                wait(50);
+                t += 50;
+            };
+            if let Some(l) = timing {
+                rows.push((url.to_string(), l));
+                loaded.push(tab);
+            }
+            wait(400);
+        }
+
+        let mut switches = vec![];
+        for pair in loaded.windows(2).take(6) {
+            let (from, to) = (pair[0], pair[1]);
+            on_main(&app, move |a| actions::with(a, |s| s.ws.activate(from)));
+            wait(150);
+            let us = on_main(&app, move |a| {
+                let t = std::time::Instant::now();
+                actions::with(a, |s| s.ws.activate(to));
+                t.elapsed().as_micros()
+            });
+            switches.push(us);
+            wait(150);
+        }
+        let median = |v: &mut Vec<u64>| {
+            v.sort();
+            v.get(v.len() / 2).copied().unwrap_or(0)
+        };
+        let mut totals: Vec<u64> = rows.iter().map(|r| r.1.total_ms).collect();
+        let mut sw: Vec<u64> = switches.iter().map(|x| *x as u64).collect();
+
+        let mut out = String::new();
+        out.push_str("## Ara benchmark\n\n| Metric | Result |\n|---|---|\n");
+        out.push_str(&format!("| Launch to UI ready | {ready} ms |\n"));
+        out.push_str(&format!("| Open a New Tab | {:.2} ms |\n", ntp_us as f64 / 1000.0));
+        out.push_str(&format!("| Switch tabs (median) | {:.2} ms |\n", median(&mut sw) as f64 / 1000.0));
+        out.push_str(&format!("| Page load, click to loaded (median of {}) | {} ms |\n", rows.len(), median(&mut totals)));
+        out.push_str("\n| Page | Click → loaded | Server response | Content ready | Fully loaded |\n|---|---|---|---|---|\n");
+        for (u, l) in &rows {
+            let host = url::Url::parse(u).ok().and_then(|x| x.host_str().map(String::from)).unwrap_or_default();
+            out.push_str(&format!("| {host} | {} ms | {} ms | {} ms | {} ms |\n", l.total_ms, l.ttfb_ms, l.dcl_ms, l.load_ms));
+        }
+        println!("{out}");
+        if let Ok(path) = std::env::var("ARA_BENCH_OUT") {
+            let _ = std::fs::write(path, &out);
+        }
+        on_main(&app, |a| a.exit(0));
+    });
+}
+
 pub fn spawn<R: Runtime>(app: AppHandle<R>) {
     std::thread::spawn(move || {
         let wait = |s: u64| std::thread::sleep(Duration::from_millis(s));
