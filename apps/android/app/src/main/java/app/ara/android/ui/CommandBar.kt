@@ -1,5 +1,7 @@
 package app.ara.android.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +46,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -72,10 +75,12 @@ fun CommandBar(store: BrowserStore, onClose: () -> Unit, onNewSpace: () -> Unit)
     val context = LocalContext.current
     val snap = store.snapshot
     var query by remember { mutableStateOf("") }
+    var entered by remember { mutableStateOf(false) }
     val results = remember(query, snap.nonce) {
         Ranking.rank(query, store.rankingContext(commandEntries))
     }
     val focus = remember { FocusRequester() }
+    val reveal by animateFloatAsState(if (entered) 1f else 0f, tween(170), label = "command")
 
     fun runItem(item: Ranking.Item) {
         when (item) {
@@ -98,39 +103,51 @@ fun CommandBar(store: BrowserStore, onClose: () -> Unit, onNewSpace: () -> Unit)
         onClose()
     }
 
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) {
+        entered = true
+        focus.requestFocus()
+    }
 
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(colors.scrim)
+                .background(colors.scrim.copy(alpha = colors.scrim.alpha * reveal))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { onClose() },
         )
-        Column(Modifier.fillMaxWidth().padding(14.dp).statusBarsPadding()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, top = 48.dp),
+        ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = colors.raised,
-                shadowElevation = 10.dp,
+                shadowElevation = 20.dp,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = reveal
+                        translationY = 22f * (1f - reveal)
+                    }
                     .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
             ) {
                 Column {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Filled.Search, null, tint = colors.text2, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(10.dp))
+                        Icon(Icons.Filled.Search, null, tint = colors.text2, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(12.dp))
                         BasicTextField(
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
-                            textStyle = TextStyle(fontSize = 16.sp, color = colors.text),
+                            textStyle = TextStyle(fontSize = 16.5.sp, color = colors.text),
                             cursorBrush = SolidColor(colors.accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(onGo = { results.firstOrNull()?.let { runItem(it) } }),
@@ -138,54 +155,63 @@ fun CommandBar(store: BrowserStore, onClose: () -> Unit, onNewSpace: () -> Unit)
                             decorationBox = { inner ->
                                 Box {
                                     if (query.isEmpty()) {
-                                        Text("Search or enter address", fontSize = 16.sp, color = colors.text3)
+                                        Text("Search or enter address", fontSize = 16.5.sp, color = colors.text3)
                                     }
                                     inner()
                                 }
                             },
                         )
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }, modifier = Modifier.size(26.dp)) {
-                                Icon(Icons.Filled.Close, "Clear", tint = colors.text3, modifier = Modifier.size(15.dp))
+                            IconButton(onClick = { query = "" }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Filled.Close, "Clear", tint = colors.text3, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 384.dp)) {
                         itemsIndexed(results) { index, item ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(if (index == 0) colors.hover else Color.Transparent)
+                                    .background(if (index == 0) colors.field.copy(alpha = 0.6f) else Color.Transparent)
                                     .clickable { runItem(item) }
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    .height(52.dp)
+                                    .padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
                                     imageVector = iconFor(item),
                                     contentDescription = null,
                                     tint = colors.text2,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(17.dp),
                                 )
-                                Spacer(Modifier.width(11.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = labelFor(item),
-                                        fontSize = 14.sp,
-                                        color = colors.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = metaFor(item, UrlKit.engineName(snap.settings.searchTemplate)),
-                                        fontSize = 11.sp,
-                                        color = colors.text3,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = labelFor(item),
+                                    fontSize = 14.5.sp,
+                                    color = colors.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = metaFor(item, UrlKit.engineName(snap.settings.searchTemplate)),
+                                    fontSize = 12.5.sp,
+                                    color = colors.text3,
+                                    maxLines = 1,
+                                )
                             }
                         }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Return  Open", fontSize = 11.5.sp, color = colors.text3)
+                        Spacer(Modifier.weight(1f))
+                        Text("Back  Close", fontSize = 11.5.sp, color = colors.text3)
                     }
                 }
             }

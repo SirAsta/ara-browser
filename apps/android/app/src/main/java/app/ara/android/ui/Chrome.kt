@@ -10,17 +10,25 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,12 +43,18 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,15 +67,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -80,6 +98,7 @@ fun AraApp(store: BrowserStore, host: WebHost) {
     AraTheme(snap.settings.theme) {
         val colors = LocalAra.current
         val context = LocalContext.current
+        val motion = snap.settings.reduceMotion
         var drawer by remember { mutableStateOf(false) }
         var command by remember { mutableStateOf(false) }
         var tabsOpen by remember { mutableStateOf(false) }
@@ -114,46 +133,48 @@ fun AraApp(store: BrowserStore, host: WebHost) {
         }
 
         Box(Modifier.fillMaxSize().background(colors.backdrop)) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize()) {
                 TopBar(
                     store = store,
                     host = host,
                     onMenu = { drawer = true },
                     onAddress = { command = true },
-                    onTabs = { tabsOpen = true },
-                    onNewTab = { store.newTab() },
+                    onNewSpace = { newSpace = true },
+                    onSettings = { store.openSettings() },
                 )
-                Box(Modifier.weight(1f).fillMaxWidth().padding(6.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.card,
+                Box(Modifier.weight(1f).fillMaxWidth().background(colors.card)) {
+                    WebSurface(
+                        host = host,
+                        tab = active,
+                        visible = active != null && !active.internal,
                         modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Box(Modifier.fillMaxSize()) {
-                            WebSurface(
-                                host = host,
-                                tab = active,
-                                visible = active != null && !active.internal,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            when {
-                                active == null || active.url == NEW_TAB_URL -> NewTab(
-                                    store = store,
-                                    host = host,
-                                    onSearch = { command = true },
-                                    onSidebar = { drawer = true },
-                                )
-                                active.url == SETTINGS_URL -> SettingsPage(store = store, host = host)
-                            }
-                        }
+                    )
+                    val page = when {
+                        active == null || active.url == NEW_TAB_URL -> "new"
+                        active.url == SETTINGS_URL -> "settings"
+                        else -> null
                     }
+                    Pages(
+                        store = store,
+                        host = host,
+                        page = page,
+                        motion = motion,
+                        onSearch = { command = true },
+                        onSidebar = { drawer = true },
+                    )
                 }
+                BottomBar(
+                    store = store,
+                    host = host,
+                    onHome = { store.navigate(NEW_TAB_URL) },
+                    onTabs = { tabsOpen = true },
+                )
             }
 
             AnimatedVisibility(
                 visible = drawer,
-                enter = if (snap.settings.reduceMotion) EnterTransition.None else fadeIn(),
-                exit = if (snap.settings.reduceMotion) ExitTransition.None else fadeOut(),
+                enter = if (motion) EnterTransition.None else fadeIn(tween(200)),
+                exit = if (motion) ExitTransition.None else fadeOut(tween(160)),
             ) {
                 Box(
                     Modifier
@@ -167,8 +188,8 @@ fun AraApp(store: BrowserStore, host: WebHost) {
             }
             AnimatedVisibility(
                 visible = drawer,
-                enter = if (snap.settings.reduceMotion) EnterTransition.None else slideInHorizontally { -it },
-                exit = if (snap.settings.reduceMotion) ExitTransition.None else slideOutHorizontally { -it },
+                enter = if (motion) EnterTransition.None else slideInHorizontally(tween(280)) { -it } + fadeIn(tween(180)),
+                exit = if (motion) ExitTransition.None else slideOutHorizontally(tween(220)) { -it } + fadeOut(tween(160)),
                 modifier = Modifier.align(Alignment.CenterStart),
             ) {
                 SidebarPanel(
@@ -184,14 +205,22 @@ fun AraApp(store: BrowserStore, host: WebHost) {
                 )
             }
 
-            if (command) {
+            AnimatedVisibility(
+                visible = command,
+                enter = if (motion) EnterTransition.None else fadeIn(tween(160)),
+                exit = if (motion) ExitTransition.None else fadeOut(tween(120)),
+            ) {
                 CommandBar(
                     store = store,
                     onClose = { command = false },
                     onNewSpace = { newSpace = true },
                 )
             }
-            if (tabsOpen) {
+            AnimatedVisibility(
+                visible = tabsOpen,
+                enter = if (motion) EnterTransition.None else fadeIn(tween(180)) + slideInVertically(tween(260)) { it / 3 },
+                exit = if (motion) ExitTransition.None else fadeOut(tween(140)) + slideOutVertically(tween(220)) { it / 3 },
+            ) {
                 TabsSheet(store = store, host = host, onClose = { tabsOpen = false })
             }
             actions?.let { tabId ->
@@ -239,96 +268,252 @@ fun AraApp(store: BrowserStore, host: WebHost) {
 }
 
 @Composable
+private fun Pages(
+    store: BrowserStore,
+    host: WebHost,
+    page: String?,
+    motion: Boolean,
+    onSearch: () -> Unit,
+    onSidebar: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = page == "new",
+        enter = if (motion) EnterTransition.None else fadeIn(tween(180)) + slideInVertically(tween(240)) { it / 28 },
+        exit = if (motion) ExitTransition.None else fadeOut(tween(120)),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        NewTab(store = store, host = host, onSearch = onSearch, onSidebar = onSidebar)
+    }
+    AnimatedVisibility(
+        visible = page == "settings",
+        enter = if (motion) EnterTransition.None else fadeIn(tween(180)) + slideInVertically(tween(240)) { it / 28 },
+        exit = if (motion) ExitTransition.None else fadeOut(tween(120)),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        SettingsPage(store = store, host = host)
+    }
+}
+
+@Composable
 private fun TopBar(
     store: BrowserStore,
     host: WebHost,
     onMenu: () -> Unit,
     onAddress: () -> Unit,
-    onTabs: () -> Unit,
-    onNewTab: () -> Unit,
+    onNewSpace: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val colors = LocalAra.current
+    val context = LocalContext.current
     val active = store.activeTab()
     val url = active?.url ?: ""
     val internal = active == null || UrlKit.isInternal(url)
-    val count = store.activeSpace()?.today?.size ?: 0
+    var menu by remember { mutableStateOf(false) }
 
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconAction(Icons.Filled.Menu, "Spaces and tabs", onMenu)
-            Spacer(Modifier.width(2.dp))
-            Surface(
-                onClick = onAddress,
-                shape = RoundedCornerShape(11.dp),
-                color = colors.field,
-                modifier = Modifier.weight(1f).height(38.dp),
+    Surface(color = colors.card) {
+        Column(Modifier.statusBarsPadding()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                IconAction(Icons.Filled.Menu, "Spaces", onMenu)
+                Surface(
+                    onClick = onAddress,
+                    shape = RoundedCornerShape(50),
+                    color = colors.field,
+                    modifier = Modifier.weight(1f).height(42.dp),
                 ) {
-                    Icon(
-                        imageVector = if (!internal && url.startsWith("https")) Icons.Filled.Lock else Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = colors.text2,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    if (internal) {
-                        Text(
-                            text = if (url == SETTINGS_URL) "Settings" else "New Tab",
-                            fontSize = 13.sp,
-                            color = colors.text2,
-                            maxLines = 1,
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(start = 15.dp, end = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = if (url == SETTINGS_URL) Icons.Filled.Settings else Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = colors.text2,
+                            modifier = Modifier.size(16.dp),
                         )
-                    } else {
-                        Text(
-                            text = hostLabel(url),
-                            fontSize = 13.sp,
-                            color = colors.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = pathLabel(url),
-                            fontSize = 13.sp,
-                            color = colors.text3,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Spacer(Modifier.width(9.dp))
+                        if (internal) {
+                            Text(
+                                text = if (url == SETTINGS_URL) "Settings" else "Search or enter address",
+                                fontSize = 14.5.sp,
+                                color = colors.text3,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = colors.text, fontWeight = FontWeight.Medium)) {
+                                        append(hostLabel(url))
+                                    }
+                                    val path = pathLabel(url)
+                                    if (path.isNotEmpty()) {
+                                        append("  ")
+                                        withStyle(SpanStyle(color = colors.text3)) { append(path) }
+                                    }
+                                },
+                                fontSize = 14.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Box {
+                    IconAction(Icons.Filled.MoreVert, "Menu", onClick = { menu = true })
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        MenuRow("New tab") {
+                            menu = false
+                            store.newTab()
+                        }
+                        MenuRow("New space") {
+                            menu = false
+                            onNewSpace()
+                        }
+                        MenuRow("Reload") {
+                            menu = false
+                            host.reload()
+                        }
+                        MenuRow("Copy clean link") {
+                            menu = false
+                            active?.let { copyCleanLink(context, it.url) }
+                        }
+                        MenuRow("Settings") {
+                            menu = false
+                            onSettings()
+                        }
                     }
                 }
             }
-            Spacer(Modifier.width(2.dp))
-            IconAction(Icons.Filled.Add, "New tab", onNewTab)
-            Surface(
-                onClick = onTabs,
-                shape = RoundedCornerShape(9.dp),
-                color = colors.field,
-            ) {
-                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = count.toString(),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.text,
-                    )
-                }
-            }
-            Spacer(Modifier.width(4.dp))
+            LoadBar(host.progress)
         }
-        if (host.progress > 0.01f && host.progress < 0.99f) {
-            LinearProgressIndicator(
-                progress = { host.progress },
-                modifier = Modifier.fillMaxWidth().height(2.dp),
-                color = colors.accent,
-                trackColor = Color.Transparent,
+    }
+}
+
+@Composable
+private fun MenuRow(label: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, fontSize = 14.5.sp) },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun LoadBar(progress: Float) {
+    val colors = LocalAra.current
+    val running = progress > 0.01f && progress < 0.99f
+    val value by animateFloatAsState(if (running) progress else 0f, tween(280), label = "load")
+    val alpha by animateFloatAsState(if (running) 1f else 0f, tween(180), label = "loadAlpha")
+    Box(Modifier.fillMaxWidth().height(2.dp)) {
+        if (alpha > 0.02f && value > 0.01f) {
+            Box(
+                Modifier
+                    .fillMaxWidth(value.coerceIn(0f, 1f))
+                    .height(2.dp)
+                    .background(colors.accent.copy(alpha = alpha)),
             )
-        } else {
-            Spacer(Modifier.height(2.dp))
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(store: BrowserStore, host: WebHost, onHome: () -> Unit, onTabs: () -> Unit) {
+    val colors = LocalAra.current
+    val active = store.activeTab()
+    val space = store.activeSpace()
+    val count = space?.today?.size ?: 0
+    val url = active?.url ?: ""
+    val internal = active == null || UrlKit.isInternal(url)
+    val pageHost = if (internal) null else UrlKit.hostOf(url)
+    val relaxed = pageHost != null && store.snapshot.relaxed.contains(pageHost)
+
+    Surface(color = colors.card) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
+            Row(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(58.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BottomAction(Icons.Filled.ArrowBack, "Back", host.canGoBack()) { host.goBack() }
+                BottomAction(Icons.Filled.ArrowForward, "Forward", host.canGoForward()) { host.goForward() }
+                BottomAction(Icons.Filled.Home, "New tab", true, onClick = onHome)
+                BottomShield(
+                    enabled = pageHost != null,
+                    relaxed = relaxed,
+                    onClick = { pageHost?.let { store.toggleRelax(it) } },
+                )
+                BottomTabs(count = count, onClick = onTabs)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.BottomAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean,
+    tint: Color? = null,
+    onClick: () -> Unit,
+) {
+    val colors = LocalAra.current
+    Box(
+        modifier = Modifier.weight(1f).fillMaxHeight().clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = when {
+                !enabled -> colors.text3.copy(alpha = 0.5f)
+                else -> tint ?: colors.text
+            },
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+@Composable
+private fun RowScope.BottomShield(enabled: Boolean, relaxed: Boolean, onClick: () -> Unit) {
+    val colors = LocalAra.current
+    Box(
+        modifier = Modifier.weight(1f).fillMaxHeight().clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        ShieldGlyph(
+            size = 21.dp,
+            tint = when {
+                !enabled -> colors.text3.copy(alpha = 0.5f)
+                relaxed -> colors.text3
+                else -> colors.text
+            },
+            relaxed = relaxed,
+        )
+    }
+}
+
+@Composable
+private fun RowScope.BottomTabs(count: Int, onClick: () -> Unit) {
+    val colors = LocalAra.current
+    Box(
+        modifier = Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(27.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .border(1.6.dp, colors.text, RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = count.toString(),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.text,
+            )
         }
     }
 }
@@ -357,29 +542,29 @@ fun TextDialog(
     var value by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(16.dp), color = colors.raised) {
-            Column(Modifier.padding(20.dp)) {
+        Surface(shape = RoundedCornerShape(20.dp), color = colors.raised, shadowElevation = 18.dp) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 BasicTextField(
                     value = value,
                     onValueChange = { value = it },
                     singleLine = true,
-                    textStyle = TextStyle(fontSize = 15.sp, color = colors.text),
+                    textStyle = TextStyle(fontSize = 16.sp, color = colors.text),
                     cursorBrush = SolidColor(colors.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onConfirm(value) }),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focus)
-                        .background(colors.field, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                        .background(colors.field, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 13.dp),
                 )
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Cancel", color = colors.text2) }
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Cancel", color = colors.text2, fontSize = 14.5.sp) }
                     Spacer(Modifier.width(6.dp))
-                    Button(onClick = { onConfirm(value) }) { Text(confirm) }
+                    Button(onClick = { onConfirm(value) }) { Text(confirm, fontSize = 14.5.sp) }
                 }
             }
         }

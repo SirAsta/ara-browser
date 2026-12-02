@@ -1,5 +1,7 @@
 package app.ara.android.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,12 +28,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,47 +59,68 @@ fun TabActionsSheet(
     val context = LocalContext.current
     val pinned = store.isPinned(tabId)
     val favorite = store.isFavorite(tabId)
+    var entered by remember { mutableStateOf(false) }
+    val reveal by animateFloatAsState(if (entered) 1f else 0f, tween(200), label = "actions")
+
+    LaunchedEffect(Unit) { entered = true }
 
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(colors.scrim)
+                .background(colors.scrim.copy(alpha = colors.scrim.alpha * reveal))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { onClose() },
         )
         Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .graphicsLayer {
+                    alpha = reveal
+                    translationY = 64f * (1f - reveal)
+                },
             color = colors.raised,
-            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+            shadowElevation = 18.dp,
         ) {
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 14.dp)) {
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)) {
+                Box(
+                    Modifier
+                        .padding(top = 2.dp, bottom = 12.dp)
+                        .size(width = 38.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colors.text3.copy(alpha = 0.4f))
+                        .align(Alignment.CenterHorizontally),
+                )
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Favicon(tab.url, host, 26.dp)
-                    Spacer(Modifier.width(10.dp))
+                    Favicon(tab.url, host, 30.dp)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = tab.displayTitle(),
-                            fontSize = 14.sp,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Medium,
                             color = colors.text,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = if (tab.internal) tab.url else hostLabel(tab.url),
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = colors.text3,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
 
                 Action(Icons.Filled.List, "Open") {
                     store.activate(tabId)
@@ -134,12 +163,14 @@ private fun Action(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = colors.text2, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(label, fontSize = 14.sp, color = colors.text)
+        Icon(icon, null, tint = colors.text2, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(label, fontSize = 15.sp, color = colors.text)
     }
 }

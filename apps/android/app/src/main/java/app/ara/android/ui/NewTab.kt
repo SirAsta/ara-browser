@@ -1,5 +1,6 @@
 package app.ara.android.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,26 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,161 +47,165 @@ fun NewTab(
     val snap = store.snapshot
     val space = store.space(snap.activeSpace)
     val engine = UrlKit.engineName(snap.settings.searchTemplate)
-    var engineMenu by remember { mutableStateOf(false) }
+    val favorites = space?.favorites?.mapNotNull { store.tab(it) }?.take(8) ?: emptyList()
+    val recents = snap.archive.take(4)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.card)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(34.dp))
-        Mark(62.dp)
-        Spacer(Modifier.height(12.dp))
-        Text("Ara", style = MaterialTheme.typography.titleLarge, color = colors.text)
-        Spacer(Modifier.height(2.dp))
-        Text("A fast, calm, private browser", fontSize = 12.sp, color = colors.text2)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(64.dp))
+        Mark(54.dp)
+        Spacer(Modifier.height(16.dp))
+        Text("Ara", fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+        Spacer(Modifier.height(6.dp))
+        Text("A fast, calm, private browser", fontSize = 12.5.sp, color = colors.text2)
+        Spacer(Modifier.height(30.dp))
 
         Surface(
             onClick = onSearch,
-            shape = RoundedCornerShape(12.dp),
-            color = colors.field,
-            modifier = Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(25.dp),
+            color = colors.raised,
+            shadowElevation = 7.dp,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                modifier = Modifier.fillMaxSize().padding(start = 17.dp, end = 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Search, null, tint = colors.text2, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(9.dp))
+                Icon(Icons.Filled.Search, null, tint = colors.text2, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(11.dp))
                 Text(
                     text = "Search $engine or type a URL",
-                    fontSize = 14.sp,
-                    color = colors.text2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(
-                label = space?.name ?: "Space",
-                icon = Icons.Filled.List,
-                active = false,
-                onClick = onSidebar,
-            )
-            Pill(
-                label = if (snap.settings.shieldEnabled) "Shield" else "Shield off",
-                icon = Icons.Filled.Lock,
-                active = snap.settings.shieldEnabled,
-                onClick = { store.setShield(!snap.settings.shieldEnabled) },
-            )
-            Box {
-                Pill(
-                    label = engine,
-                    icon = Icons.Filled.Search,
-                    active = false,
-                    onClick = { engineMenu = true },
-                )
-                DropdownMenu(expanded = engineMenu, onDismissRequest = { engineMenu = false }) {
-                    for ((name, template) in UrlKit.engines) {
-                        DropdownMenuItem(
-                            text = { Text(name) },
-                            onClick = {
-                                engineMenu = false
-                                store.setSearch(template)
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        if (snap.archive.isNotEmpty()) {
-            Spacer(Modifier.height(32.dp))
-            Text(
-                text = "Recent",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = colors.text3,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            snap.archive.take(3).forEachIndexed { index, entry ->
-                RecentCard(store, host, entry, index)
-            }
-        }
-        Spacer(Modifier.height(26.dp))
-    }
-}
-
-@Composable
-private fun Pill(label: String, icon: ImageVector, active: Boolean, onClick: () -> Unit) {
-    val colors = LocalAra.current
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(9.dp),
-        color = if (active) colors.accent.copy(alpha = 0.12f) else colors.field,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (active) colors.accent else colors.text2,
-                modifier = Modifier.size(14.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                fontSize = 12.sp,
-                color = if (active) colors.accent else colors.text2,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RecentCard(store: BrowserStore, host: WebHost, entry: Archived, index: Int) {
-    val colors = LocalAra.current
-    Surface(
-        color = colors.field,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp)
-            .clickable { store.restoreArchived(index) },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Favicon(entry.tab.url, host, 26.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = entry.tab.displayTitle(),
-                    fontSize = 13.sp,
-                    color = colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = agoLabel(entry.archivedAt) + " · " + hostLabel(entry.tab.url),
-                    fontSize = 11.sp,
+                    fontSize = 14.5.sp,
                     color = colors.text3,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+
+        if (favorites.isNotEmpty()) {
+            Spacer(Modifier.height(38.dp))
+            SectionLabel("Shortcuts")
+            Spacer(Modifier.height(14.dp))
+            Column(Modifier.fillMaxWidth()) {
+                for (row in favorites.chunked(4)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (tab in row) {
+                            ShortcutTile(store, host, tab, Modifier.weight(1f))
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+        }
+
+        if (recents.isNotEmpty()) {
+            Spacer(Modifier.height(30.dp))
+            SectionLabel("Jump back in")
+            Spacer(Modifier.height(14.dp))
+            Column(Modifier.fillMaxWidth()) {
+                for (row in recents.withIndex().chunked(2)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (entry in row) {
+                            RecentCard(store, host, entry.value, entry.index, Modifier.weight(1f))
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(44.dp))
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    val colors = LocalAra.current
+    Text(
+        text = text,
+        fontSize = 12.5.sp,
+        color = colors.text2,
+        letterSpacing = 0.2.sp,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ShortcutTile(store: BrowserStore, host: WebHost, tab: app.ara.android.Tab, modifier: Modifier) {
+    val colors = LocalAra.current
+    val active = store.snapshot.activeTab == tab.id
+    Surface(
+        onClick = { store.activate(tab.id) },
+        shape = RoundedCornerShape(12.dp),
+        color = if (active) colors.accent.copy(alpha = 0.1f) else colors.card,
+        border = BorderStroke(1.dp, if (active) colors.accent.copy(alpha = 0.35f) else colors.separator),
+        shadowElevation = 2.dp,
+        modifier = modifier.height(58.dp),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Favicon(tab.url, host, 24.dp)
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 7.dp)
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(if (active) colors.accent else colors.text3.copy(alpha = 0.55f)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecentCard(
+    store: BrowserStore,
+    host: WebHost,
+    entry: Archived,
+    index: Int,
+    modifier: Modifier,
+) {
+    val colors = LocalAra.current
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.separator),
+        shadowElevation = 2.dp,
+        modifier = modifier
+            .height(112.dp)
+            .clickable { store.restoreArchived(index) },
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Favicon(entry.tab.url, host, 15.dp)
+                Spacer(Modifier.width(7.dp))
+                Text(agoLabel(entry.archivedAt), fontSize = 11.sp, color = colors.text3, maxLines = 1)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = entry.tab.displayTitle(),
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = hostLabel(entry.tab.url),
+                fontSize = 11.sp,
+                color = colors.text3,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

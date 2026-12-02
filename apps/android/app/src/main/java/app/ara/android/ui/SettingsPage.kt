@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -28,7 +27,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,12 +49,12 @@ fun SettingsPage(store: BrowserStore, host: WebHost) {
             .padding(horizontal = 20.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp).height(52.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Settings", style = MaterialTheme.typography.titleLarge, color = colors.text)
+            Text("Settings", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
             Spacer(Modifier.weight(1f))
-            IconAction(Icons.Filled.Close, "Close", { store.closeActive() })
+            IconAction(Icons.Filled.Close, "Close", { store.closeActive() }, tint = colors.text2)
         }
 
         Group("Appearance") {
@@ -67,20 +65,18 @@ fun SettingsPage(store: BrowserStore, host: WebHost) {
                         label = mode.name.lowercase().replaceFirstChar { it.uppercase() },
                         selected = snap.settings.theme == mode,
                         onClick = { store.setTheme(mode) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Reduce motion", fontSize = 14.sp, color = colors.text)
-                    Text("Skip the slide and fade animations", fontSize = 11.sp, color = colors.text3)
-                }
-                Switch(
-                    checked = snap.settings.reduceMotion,
-                    onCheckedChange = { store.setReduceMotion(it) },
-                )
-            }
+            Spacer(Modifier.height(16.dp))
+            Divider()
+            Toggle(
+                title = "Reduce motion",
+                subtitle = "Skip the slide and fade animations",
+                checked = snap.settings.reduceMotion,
+                onChange = { store.setReduceMotion(it) },
+            )
         }
 
         Group("Search") {
@@ -89,16 +85,15 @@ fun SettingsPage(store: BrowserStore, host: WebHost) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { store.setSearch(template) }
-                        .padding(vertical = 9.dp),
+                        .height(52.dp)
+                        .clickable { store.setSearch(template) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.Search, null, tint = colors.text3, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(name, fontSize = 14.sp, color = colors.text, modifier = Modifier.weight(1f))
+                    Icon(Icons.Filled.Search, null, tint = colors.text3, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(name, fontSize = 15.sp, color = colors.text, modifier = Modifier.weight(1f))
                     if (selected) {
-                        Icon(Icons.Filled.Check, "Selected", tint = colors.accent, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Check, "Selected", tint = colors.accent, modifier = Modifier.size(17.dp))
                     }
                 }
             }
@@ -117,50 +112,40 @@ fun SettingsPage(store: BrowserStore, host: WebHost) {
                         label = label,
                         selected = snap.settings.archiveAfterMs == value,
                         onClick = { store.setArchiveAfter(value) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { store.clearToday() }, modifier = Modifier.padding(0.dp)) {
-                    Text("Clear Today", color = colors.text2, fontSize = 13.sp)
+            Spacer(Modifier.height(14.dp))
+            Divider()
+            Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { store.clearToday() }) {
+                    Text("Clear Today", color = colors.text2, fontSize = 14.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { store.clearHistory() }) {
-                    Text("Clear History", color = colors.text2, fontSize = 13.sp)
+                    Text("Clear History", color = colors.text2, fontSize = 14.sp)
                 }
             }
         }
 
         Group("Shield") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Block ads and trackers", fontSize = 14.sp, color = colors.text)
-                    Text(
-                        text = "EasyList and EasyPrivacy hosts · ${Shield.blocked} blocked this session",
-                        fontSize = 11.sp,
-                        color = colors.text3,
-                    )
-                }
-                Switch(
-                    checked = snap.settings.shieldEnabled,
-                    onCheckedChange = { store.setShield(it) },
-                )
-            }
-            if (snap.relaxed.isEmpty()) {
-                Text(
-                    text = "No sites allow ads through.",
-                    fontSize = 12.sp,
-                    color = colors.text3,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-            } else {
-                Spacer(Modifier.height(6.dp))
+            Toggle(
+                title = "Block ads and trackers",
+                subtitle = "EasyList and EasyPrivacy · ${Shield.blocked} blocked",
+                checked = snap.settings.shieldEnabled,
+                onChange = { store.setShield(it) },
+            )
+            if (snap.relaxed.isNotEmpty()) {
+                Divider()
                 for (hostName in snap.relaxed.toList().sorted()) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(hostName, fontSize = 13.sp, color = colors.text2, modifier = Modifier.weight(1f))
+                    Row(
+                        Modifier.fillMaxWidth().height(50.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(hostName, fontSize = 14.sp, color = colors.text2, modifier = Modifier.weight(1f))
                         TextButton(onClick = { store.unrelax(hostName) }) {
-                            Text("Block again", fontSize = 12.sp, color = colors.accent)
+                            Text("Block again", fontSize = 13.sp, color = colors.accent)
                         }
                     }
                 }
@@ -168,16 +153,18 @@ fun SettingsPage(store: BrowserStore, host: WebHost) {
         }
 
         Group("About") {
-            Text("Ara 0.1.0 for Android", fontSize = 14.sp, color = colors.text)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "No account. No telemetry. Everything lives on this device.",
-                fontSize = 12.sp,
-                color = colors.text3,
-            )
+            Column(Modifier.padding(vertical = 14.dp)) {
+                Text("Ara 0.1.0 for Android", fontSize = 15.sp, color = colors.text)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "No account. No telemetry. Everything lives on this device.",
+                    fontSize = 12.5.sp,
+                    color = colors.text3,
+                )
+            }
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(40.dp))
     }
 }
 
@@ -189,11 +176,16 @@ private fun Group(title: String, content: @Composable () -> Unit) {
         fontSize = 11.sp,
         fontWeight = FontWeight.Medium,
         color = colors.text3,
-        letterSpacing = 0.4.sp,
-        modifier = Modifier.padding(top = 18.dp, bottom = 6.dp, start = 2.dp),
+        letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(top = 26.dp, bottom = 10.dp, start = 2.dp),
     )
-    Surface(color = colors.field, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) { content() }
+    Surface(
+        color = colors.card,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.separator),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { content() }
     }
 }
 
@@ -201,25 +193,57 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 private fun Label(text: String) {
     Text(
         text = text,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
         color = LocalAra.current.text2,
-        modifier = Modifier.padding(bottom = 8.dp),
+        modifier = Modifier.padding(top = 12.dp, bottom = 10.dp),
     )
 }
 
 @Composable
-fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun Divider() {
+    Box1()
+}
+
+@Composable
+private fun Box1() {
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxWidth().height(1.dp).background(LocalAra.current.separator),
+    )
+}
+
+@Composable
+private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = LocalAra.current
+    Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, color = colors.text)
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, fontSize = 12.sp, color = colors.text3)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+fun Choice(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = LocalAra.current
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.card,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) colors.accent.copy(alpha = 0.14f) else colors.field,
+        modifier = modifier,
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             color = if (selected) colors.accent else colors.text2,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.padding(vertical = 10.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }

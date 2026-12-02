@@ -19,7 +19,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -134,7 +137,38 @@ fun Favicon(url: String, host: WebHost, size: Dp) {
 
 @Composable
 fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, tint: Color? = null) {
-    IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
-        Icon(icon, contentDescription = label, tint = tint ?: LocalAra.current.text, modifier = Modifier.size(21.dp))
+    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+        Icon(icon, contentDescription = label, tint = tint ?: LocalAra.current.text, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+fun ShieldGlyph(size: Dp, tint: Color, relaxed: Boolean) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = w * 0.09f
+        val shield = Path().apply {
+            moveTo(w * 0.5f, h * 0.08f)
+            lineTo(w * 0.87f, h * 0.23f)
+            lineTo(w * 0.87f, h * 0.5f)
+            cubicTo(w * 0.87f, h * 0.73f, w * 0.71f, h * 0.88f, w * 0.5f, h * 0.95f)
+            cubicTo(w * 0.29f, h * 0.88f, w * 0.13f, h * 0.73f, w * 0.13f, h * 0.5f)
+            lineTo(w * 0.13f, h * 0.23f)
+            close()
+        }
+        drawPath(shield, color = tint, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        if (relaxed) {
+            drawLine(
+                color = tint,
+                start = Offset(w * 0.27f, h * 0.72f),
+                end = Offset(w * 0.73f, h * 0.27f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        } else {
+            drawLine(tint, Offset(w * 0.35f, h * 0.51f), Offset(w * 0.46f, h * 0.62f), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(tint, Offset(w * 0.46f, h * 0.62f), Offset(w * 0.66f, h * 0.4f), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
     }
 }
